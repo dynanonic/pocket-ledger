@@ -96,12 +96,15 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .field{margin-bottom:12px}
 .lbl{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
+#categoryChips,#subCategoryChips,#incomeCategoryChips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:4px 2px 6px;margin:-4px -2px -6px}
+#categoryChips::-webkit-scrollbar,#subCategoryChips::-webkit-scrollbar,#incomeCategoryChips::-webkit-scrollbar{display:none}
+#categoryChips .chip,#subCategoryChips .chip,#incomeCategoryChips .chip{flex:none}
 .chip{border:1px solid var(--ctrl-border);background:var(--ctrl-bg);box-shadow:var(--ctrl-shadow);border-radius:999px;padding:6px 11px;font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px}
 .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .chip.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-dark);font-weight:700}
-.cat-chip{font-weight:600}
-.cat-chip.active{color:var(--ink);font-weight:800;box-shadow:var(--ctrl-shadow),0 2px 10px rgba(15,23,42,.08)}
-.sub-field{margin-top:-4px;padding-left:10px;border-left:2px solid var(--primary-soft)}
+.cat-chip{font-weight:600;min-width:76px;justify-content:center}
+.cat-chip.active{color:var(--ink);font-weight:800;border-width:1.5px;padding:5.5px 10.5px;box-shadow:0 1px 3px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.35)}
+.sub-field{margin-top:-4px}
 .sub-chips .chip{padding:5px 10px;font-size:12px}
 .sub-chips .chip.active{background:var(--glass-bg-strong);border-color:var(--primary);color:var(--primary-dark)}
 .primary{display:block;width:100%;background:var(--btn-grad);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:13px;font-weight:800;font-size:15px;box-shadow:0 8px 20px rgba(13,148,136,.25),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -175,7 +178,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .bal-neg,.cat-subs.bal-neg{color:var(--red)}
 .input-icon{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;background:var(--input);border:1px solid var(--line);border-radius:14px;padding:10px 12px;overflow:hidden}
 .input-icon:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
-.input-icon .field-ico{width:18px;height:18px;flex:none;color:var(--muted);pointer-events:none}
+.input-icon .field-ico{width:18px;height:18px;flex:none;color:var(--primary);pointer-events:none}
 .input-icon .field-text{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .input-icon input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:0;border:none;border-radius:0;opacity:0;background:transparent;box-shadow:none!important;cursor:pointer}
 .input-icon input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
@@ -645,8 +648,16 @@ function hexRgba(hex, a){
   return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
 }
 function catChipStyle(color, active){
-  if (active) return 'background:linear-gradient(135deg,'+hexRgba(color, 0.46)+','+hexRgba(color, 0.2)+');border-color:'+hexRgba(color, 0.9);
+  if (active) return 'background:linear-gradient(135deg,'+hexRgba(color, 0.3)+','+hexRgba(color, 0.1)+');border-color:'+hexRgba(color, 0.9);
   return 'border-color:'+hexRgba(color, 0.55);
+}
+function revealActiveChip(box){
+  if (!box || !box.offsetParent) return;
+  const el = box.querySelector('.active');
+  if (!el) return;
+  const r = el.getBoundingClientRect(), br = box.getBoundingClientRect();
+  if (r.left < br.left) box.scrollLeft -= (br.left - r.left) + 12;
+  else if (r.right > br.right) box.scrollLeft += (r.right - br.right) + 12;
 }
 function renderCategoryChips(){
   const counts = recentCategoryCounts();
@@ -665,6 +676,7 @@ function renderCategoryChips(){
     return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-iid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
   }).join('');
   renderSubChips();
+  requestAnimationFrame(function(){ revealActiveChip(box); revealActiveChip(ib); });
 }
 function renderSubChips(){
   const field = $('fieldSubCategory'), box = $('subCategoryChips');
@@ -679,6 +691,7 @@ function renderSubChips(){
   box.innerHTML = '<button type="button" class="chip'+(ui.subCategory===''?' active':'')+'" data-sub="">不细分</button>' + subs.map(function(s){
     return '<button type="button" class="chip'+(ui.subCategory===s?' active':'')+'" data-sub="'+esc(s)+'">'+esc(s)+'</button>';
   }).join('');
+  requestAnimationFrame(function(){ revealActiveChip(box); });
 }
 function renderTypeFields(){
   const t = ui.type;
@@ -1254,6 +1267,21 @@ $('toast').addEventListener('click', function(){
   clearTimeout(this._tm);
   this.classList.remove('show'); this.classList.remove('has-act');
   fn();
+});
+['categoryChips','subCategoryChips','incomeCategoryChips'].forEach(function(id){
+  const box = $(id); let down=false, moved=false, startX=0, startL=0;
+  box.addEventListener('pointerdown', function(e){
+    if (e.pointerType !== 'mouse') return;
+    down=true; moved=false; startX=e.clientX; startL=box.scrollLeft;
+  });
+  box.addEventListener('pointermove', function(e){
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 4) moved = true;
+    if (moved) box.scrollLeft = startL - dx;
+  });
+  window.addEventListener('pointerup', function(){ down=false; });
+  box.addEventListener('click', function(e){ if (moved) { e.stopPropagation(); e.preventDefault(); moved=false; } }, true);
 });
 $('dateInput').addEventListener('change', updateDateDisplays);
 $('dateInput').addEventListener('input', updateDateDisplays);
