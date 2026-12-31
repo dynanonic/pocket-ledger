@@ -84,8 +84,8 @@ main{max-width:560px;margin:0 auto;padding:2px 14px 20px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:var(--glass-highlight);border-radius:15px;padding:3px;gap:2px;margin-bottom:14px}
 .seg button{padding:8px 0;border-radius:12px;font-size:13.5px;font-weight:700;color:var(--muted)}
 .seg button.active{background:var(--glass-bg-strong);color:var(--primary);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight)}
-.amount-row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 2px 10px;margin-bottom:12px}
-.amount-row span{font-size:26px;font-weight:800;color:var(--primary)}
+.amount-row{display:flex;align-items:baseline;gap:6px;border-bottom:1px solid var(--line);padding:4px 2px 10px;margin-bottom:12px}
+.amount-row span{font-size:48px;font-weight:800;color:var(--primary);line-height:1}
 .amount-row input{border:none;box-shadow:none!important;font-size:36px;font-weight:800;padding:0;letter-spacing:-.02em;background:transparent}
 .amount-row input::placeholder{color:var(--muted);opacity:.5}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
@@ -205,6 +205,10 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .filter-card .filter-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .filter-card .filter-row select{flex:1}
 .settings-sec{margin-bottom:14px}
+.settings-nav{position:sticky;top:calc(63px + env(safe-area-inset-top,0px));z-index:15;display:flex;gap:4px;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);border-radius:16px;padding:4px;margin-bottom:12px;box-shadow:var(--glass-highlight),var(--shadow-pop);overflow-x:auto;scrollbar-width:none}
+.settings-nav::-webkit-scrollbar{display:none}
+.settings-nav button{flex:1 0 auto;white-space:nowrap;padding:8px;border-radius:12px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.settings-nav button.active{background:var(--glass-bg-strong);color:var(--primary);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight)}
 .settings-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
 .settings-row:last-child{border-bottom:none}
 .settings-row .del{color:var(--danger-fg);font-size:12px;padding:2px 6px}
@@ -368,7 +372,13 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 
     <!-- ============ 设置 ============ -->
     <section id="view-settings" class="view">
-      <div class="card settings-sec">
+      <div class="settings-nav" id="settingsNav">
+        <button type="button" data-target="secAccounts" class="active">账户管理</button>
+        <button type="button" data-target="secCategories">消费分类</button>
+        <button type="button" data-target="secIncome">收入类型</button>
+        <button type="button" data-target="secBackup">数据与备份</button>
+      </div>
+      <div class="card settings-sec settings-page" id="secAccounts">
         <div class="card-head"><b>账户管理</b><span class="muted tiny">用于日常记账与导入匹配</span></div>
         <div id="settingsAccounts"></div>
         <div class="add-row">
@@ -376,7 +386,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button id="addAccountBtn">添加</button>
         </div>
       </div>
-      <div class="card settings-sec">
+      <div class="card settings-sec settings-page hidden" id="secCategories">
         <div class="card-head"><b>消费分类</b><span class="muted tiny">可增删、设置二级分类；导入规则会学习</span></div>
         <div id="settingsCategories"></div>
         <div class="add-row">
@@ -384,7 +394,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button id="addCategoryBtn">添加</button>
         </div>
       </div>
-      <div class="card settings-sec">
+      <div class="card settings-sec settings-page hidden" id="secIncome">
         <div class="card-head"><b>收入类型</b></div>
         <div id="settingsIncomeCats"></div>
         <div class="add-row">
@@ -392,7 +402,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button id="addIncomeCatBtn">添加</button>
         </div>
       </div>
-      <div class="card settings-sec">
+      <div class="card settings-sec settings-page hidden" id="secBackup">
         <div class="card-head"><b>数据与备份</b><span class="muted tiny">只存本机，记得定期导出</span></div>
         <div class="btn-row">
           <button class="primary small" id="exportJsonBtn">导出 JSON 备份</button>
@@ -402,16 +412,6 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button class="ghost danger" id="clearDataBtn">清空全部数据</button>
         </div>
         <div class="hint" style="margin-top:10px">备份文件可发到微信文件传输助手 / 飞书 / iCloud 保存；换手机时用“导入 JSON 恢复”。清空后不可恢复，请先备份。</div>
-      </div>
-      <div class="card settings-sec">
-        <div class="card-head"><b>使用说明</b></div>
-        <div class="tips">
-          1. 平时在「记一笔」随手记，默认沿用上次账户和分类；选好消费分类后，下面会出现二级分类（可选），点「设置 → 消费分类 → 二级分类」可自己改细分项。<br>
-          2. 月底在「核对」导入微信/支付宝/京东/银行账单（CSV 或 XLSX），只导入当月支出；每笔自动给建议分类，但要你选好分类（可再选二级分类）和付款账户点“确认入账”后才计入消费。<br>
-          3. 同一笔如果之前手动记过（金额相同、日期相差≤1天），会提示“已匹配”，确认时自动合并，不重复。<br>
-          4. 转账、存款不计消费：光大→零钱通、还信用卡等请记“转账”；每月存款记“存款”。车贷/信用卡日常等用消费分类区分（默认已有“车贷”分类）。<br>
-          5. 规则：你确认过的商户会自动记住（如“美团”→餐饮），下次导入自动建议，但仍需你点确认。
-        </div>
       </div>
     </section>
   </main>
@@ -516,7 +516,7 @@ let ui = {
   categoryId: state.settings.lastCategory || 'c_food',
   incomeCatId: state.settings.lastIncomeCat || 'i_other',
   subCategory: '', editingId: null, period: 'month',
-  listFilter: {q:'', type:'', accountId:''}, expandedCats: {}
+  listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts'
 };
 function defaultSub(catId){
   const c = category(catId,'expense');
@@ -583,6 +583,12 @@ function switchView(v){
   document.querySelectorAll('#tabbar button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-view')===v); });
   window.scrollTo({top:0, behavior:'instant'});
   renderAll();
+  if (v === 'settings') showSettingsPage(ui.settingsTab || 'secAccounts');
+}
+function showSettingsPage(id){
+  ui.settingsTab = id;
+  document.querySelectorAll('#view-settings .settings-page').forEach(function(sec){ sec.classList.toggle('hidden', sec.id !== id); });
+  document.querySelectorAll('#settingsNav button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-target')===id); });
 }
 
 // ============ 账户/分类加载 ============
@@ -1332,6 +1338,11 @@ $('pendingList').addEventListener('click', function(e){
   }
 });
 $('listBody').addEventListener('click', function(e){ const el=e.target.closest('[data-edit]'); if(el) editEntry(el.getAttribute('data-edit')); });
+$('settingsNav').addEventListener('click', function(e){
+  const b = e.target.closest('[data-target]'); if (!b) return;
+  showSettingsPage(b.getAttribute('data-target'));
+  window.scrollTo({top:0, behavior:'instant'});
+});
 $('listSearch').addEventListener('input', function(){ ui.listFilter.q = this.value; renderList(); });
 $('listTypeChips').addEventListener('click', function(e){ const b=e.target.closest('[data-ltype]'); if(!b) return; ui.listFilter.type = b.getAttribute('data-ltype'); renderList(); });
 $('listAccountFilter').addEventListener('change', function(){ ui.listFilter.accountId = this.value; renderList(); });
