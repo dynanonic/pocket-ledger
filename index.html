@@ -345,12 +345,14 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 
     <!-- ============ 统计 ============ -->
     <section id="view-stats" class="view">
-      <div class="month-bar">
-        <button data-mstep="-1">‹</button>
-        <input type="month" id="statsMonth">
-        <button data-mstep="1">›</button>
+      <div class="month-bar" id="statsDateBar">
+        <button data-dstep="-1">‹</button>
+        <input type="date" id="statsDate" aria-label="统计日期">
+        <button data-dstep="1">›</button>
       </div>
-      <div class="seg" id="periodSeg" style="grid-template-columns:1fr 1fr">
+      <div class="seg" id="periodSeg" style="grid-template-columns:repeat(4,1fr)">
+        <button data-period="day">本日</button>
+        <button data-period="week">本周</button>
         <button data-period="month" class="active">本月</button>
         <button data-period="year">本年</button>
       </div>
@@ -516,7 +518,7 @@ let ui = {
   categoryId: state.settings.lastCategory || 'c_food',
   incomeCatId: state.settings.lastIncomeCat || 'i_other',
   subCategory: '', editingId: null, period: 'month',
-  listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts'
+  listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts', statsDate: todayStr()
 };
 function defaultSub(catId){
   const c = category(catId,'expense');
@@ -574,6 +576,7 @@ function sortCatsByUse(list, counts){
     .map(function(x){ return x.c; });
 }
 function shiftMonth(m, delta){ const p=m.split('-').map(Number); const d=new Date(p[0], p[1]-1+delta, 1); return monthOf(d); }
+function shiftDate(s, delta){ const p=s.split('-').map(Number); const d=new Date(p[0], p[1]-1, p[2]+delta); return todayStr(d); }
 function dateDiff(a,b){ return Math.round((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
 
 // ============ 视图切换 ============
@@ -763,10 +766,30 @@ function statsFor(list){
   });
   return {income:income, expense:expense, deposit:deposit, transfer:transfer, net:income-expense, nExp:nExp, nInc:nInc};
 }
+function periodRange(){
+  const p = String(ui.statsDate || todayStr()).split('-').map(Number);
+  const d = new Date(p[0], p[1]-1, p[2]);
+  if (ui.period==='day') { const s = todayStr(d); return {from:s, to:s, label:s}; }
+  if (ui.period==='week') {
+    const dow = (d.getDay()+6)%7;
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate()-dow);
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+6);
+    const a = todayStr(mon), b = todayStr(sun);
+    return {from:a, to:b, label: a.slice(0,4)===b.slice(0,4) ? a.slice(5)+' ~ '+b.slice(5) : a+' ~ '+b};
+  }
+  if (ui.period==='year') {
+    const y = d.getFullYear(), nowY = new Date().getFullYear();
+    const a = y+'-01-01';
+    const b = y < nowY ? y+'-12-31' : todayStr();
+    return {from:a, to:b, label: y+' 年'};
+  }
+  const a = todayStr(new Date(d.getFullYear(), d.getMonth(), 1));
+  const b = todayStr(new Date(d.getFullYear(), d.getMonth()+1, 0));
+  return {from:a, to:b, label: a.slice(0,7)};
+}
 function periodEntries(){
-  const m = ui.month;
-  if (ui.period==='year') return state.entries.filter(function(e){ return e.date && e.date.slice(0,4)===m.slice(0,4); });
-  return monthEntries(m);
+  const r = periodRange();
+  return state.entries.filter(function(e){ return e.date && e.date>=r.from && e.date<=r.to; });
 }
 
 // ============ 渲染：最近/核对/明细/统计/设置 ============
@@ -876,14 +899,17 @@ function renderStats(){
   const list = periodEntries();
   const st = statsFor(list);
   $('periodSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-period')===ui.period); });
-  const pendingAmt = state.pending.filter(function(p){ return (ui.period==='year' ? (p.date||'').slice(0,4)===ui.month.slice(0,4) : (p.date||'').slice(0,7)===ui.month); }).reduce(function(s,p){return s+p.amount;},0);
+  const range = periodRange();
+  $('statsDate').value = range && ui.statsDate ? ui.statsDate : todayStr();
+  const pendList = state.pending.filter(function(p){ return p.date && p.date>=range.from && p.date<=range.to; });
+  const pendingAmt = pendList.reduce(function(s,p){return s+p.amount;},0);
   const depositN = list.filter(function(e){return e.type==='deposit';}).length;
   $('statsKpis').innerHTML =
     '<div class="kpi"><div class="k-lbl">收入</div><div class="k-val amt-inc">¥'+money(st.income)+'</div><div class="k-sub">'+st.nInc+' 笔</div></div>' +
     '<div class="kpi"><div class="k-lbl">消费（已确认）</div><div class="k-val amt-exp">¥'+money(st.expense)+'</div><div class="k-sub">'+st.nExp+' 笔 · 待确认 ¥'+money(pendingAmt)+' 未计</div></div>' +
     '<div class="kpi"><div class="k-lbl">存余（收入−消费）</div><div class="k-val">¥'+money(st.net)+'</div><div class="k-sub">不含转账 / 存款</div></div>' +
     '<div class="kpi"><div class="k-lbl">存款</div><div class="k-val">¥'+money(st.deposit)+'</div><div class="k-sub">'+depositN+' 笔 · 转账 ¥'+money(st.transfer)+' 不计消费</div></div>';
-  $('statsCatSub').textContent = ui.period==='year' ? ui.month.slice(0,4)+' 年' : ui.month;
+  $('statsCatSub').textContent = range.label;
   const byCat = {}, bySub = {};
   list.filter(function(e){return e.type==='expense';}).forEach(function(e){
     const k=e.categoryId||'__none';
@@ -1297,10 +1323,12 @@ $('amountInput').addEventListener('keydown', function(e){ if(e.key==='Enter') $(
 $('merchantInput').addEventListener('keydown', function(e){ if(e.key==='Enter') saveForm(); });
 $('tabbar').addEventListener('click', function(e){ const b=e.target.closest('button[data-view]'); if(b) switchView(b.getAttribute('data-view')); });
 $('btnQuickExport').addEventListener('click', function(){ saveFile('随手账本备份_'+stamp()+'.json', JSON.stringify({app:'pocket-ledger', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2), 'application/json'); toast('已生成备份'); });
-document.querySelectorAll('.month-bar').forEach(function(bar){
+document.querySelectorAll('.month-bar:not(#statsDateBar)').forEach(function(bar){
   bar.addEventListener('click', function(e){ const b=e.target.closest('[data-mstep]'); if(!b) return; setMonth(shiftMonth(ui.month, Number(b.getAttribute('data-mstep')))); });
   bar.querySelector('input[type=month]').addEventListener('change', function(e){ if(e.target.value){ ui.month=e.target.value; renderAll(); } });
 });
+$('statsDateBar').addEventListener('click', function(e){ const b=e.target.closest('[data-dstep]'); if(!b) return; ui.statsDate = shiftDate(ui.statsDate || todayStr(), Number(b.getAttribute('data-dstep'))); renderStats(); });
+$('statsDate').addEventListener('change', function(e){ if(e.target.value){ ui.statsDate = e.target.value; renderStats(); } });
 function setMonth(m){ ui.month = m; renderAll(); }
 $('periodSeg').addEventListener('click', function(e){ const b=e.target.closest('button[data-period]'); if(!b) return; ui.period=b.getAttribute('data-period'); renderStats(); });
 $('fileInput').addEventListener('change', function(e){ handleFiles(e.target.files); });
