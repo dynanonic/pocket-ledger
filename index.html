@@ -565,8 +565,9 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
       <div class="card settings-sec settings-page hidden" id="secRecurring">
         <div class="card-head"><b>定期账单</b><span class="muted tiny">到期后在「核对」生成待确认</span></div>
         <div id="settingsRecurring"></div>
-        <div class="seg" id="recTypeSeg" style="grid-template-columns:repeat(2,1fr);margin-top:12px">
+        <div class="seg" id="recTypeSeg" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
           <button type="button" data-rectype="expense" class="active">消费</button>
+          <button type="button" data-rectype="income">收入</button>
           <button type="button" data-rectype="transfer">转账</button>
         </div>
         <div id="recFormBody">
@@ -576,16 +577,16 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         </div>
         <div class="grid2">
           <label>每月几号<select id="recDay"></select></label>
-          <label id="recCatWrap">消费分类<select id="recCat"></select></label>
+          <label id="recCatWrap"><span id="recCatLbl">消费分类</span><select id="recCat"></select></label>
           <label id="recFromWrap" class="hidden">转出账户<select id="recFromAcc"></select></label>
         </div>
-        <label id="recAccWrap">付款账户<select id="recAcc"></select></label>
+        <label id="recAccWrap"><span id="recAccLbl">付款账户</span><select id="recAcc"></select></label>
         <label id="recToWrap" class="hidden">转入账户<select id="recToAcc"></select></label>
         <div class="btn-row">
           <button class="primary small" id="addRecurringBtn">添加定期账单</button>
         </div>
         </div>
-        <div class="hint" style="margin-top:10px">每月到号后自动在「核对」生成一条待确认，确认后才计入消费 / 执行转账；添加当月若已过日期，从下个月开始生成。定期转账不计入消费，只影响两个账户的余额。</div>
+        <div class="hint" style="margin-top:10px">每月到号后自动在「核对」生成一条待确认，确认后才计入消费 / 计入收入 / 执行转账；添加当月若已过日期，从下个月开始生成。定期转账不计入消费，只影响两个账户的余额。</div>
       </div>
       <div class="card settings-sec settings-page hidden" id="secBackup">
         <div class="card-head"><b>数据与备份</b><span class="muted tiny">只存本机，记得定期导出</span></div>
@@ -1124,7 +1125,7 @@ function processRecurrings(){
     if (state.entries.some(function(e){ return e.importKey === key; })) return;
     const isT = r.type === 'transfer';
     state.pending.push({
-      id: uid('p_'), importKey: key, recurringId: r.id, pendingType: isT ? 'transfer' : 'expense',
+      id: uid('p_'), importKey: key, recurringId: r.id, pendingType: isT ? 'transfer' : (r.type === 'income' ? 'income' : 'expense'),
       sourceName:'定期账单', date: dueDate, time:'', amount: Math.round((Number(r.amount)||0)*100)/100,
       merchant: r.name || '', item:'', rawPay:'', accountId: r.accountId || '',
       toAccountId: isT ? (r.toAccountId || '') : null,
@@ -1254,8 +1255,8 @@ function rowHtml(ico, amt, icoText, amtCls, sub, meta, id){
   return '<div class="row" data-edit="'+esc(id)+'"><div class="row-ico">'+esc(ico)+'</div><div class="row-main"><div class="row-title">'+esc(sub)+'</div><div class="row-sub">'+esc(meta)+'</div></div><div class="row-amt '+amtCls+'">'+esc(amt)+'</div></div>';
 }
 
-function subOptionsHtml(catId, selected){
-  const c = category(catId, 'expense');
+function subOptionsHtml(catId, selected, type){
+  const c = category(catId, type || 'expense');
   if (!c) return '<option value="">先选分类</option>';
   const subs = Array.isArray(c.subs) ? c.subs : [];
   if (!subs.length) return '<option value="">无二级分类</option>';
@@ -1283,22 +1284,25 @@ function renderRecon(){
     return;
   }
   const catsSorted = sortCatsByUse(state.categories, recentCategoryCounts());
+  const incsSorted = sortCatsByUse(state.incomeCategories, recentCategoryCounts());
   box.innerHTML = pendingMonth.map(function(p){
     const match = findManualMatch(p);
     const isTP = p.pendingType === 'transfer';
+    const isInc = p.pendingType === 'income';
     let fieldsHtml;
     if (isTP) {
       const optsFrom = '<option value="">选择转出账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
       const optsTo = '<option value="">选择转入账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.toAccountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
       fieldsHtml = '<div class="p-fields"><select class="p-from">'+optsFrom+'</select><select class="p-to">'+optsTo+'</select></div>';
     } else {
-      const catOpts = '<option value="">选择分类…</option>' + catsSorted.map(function(c){ return '<option value="'+esc(c.id)+'"'+(p.suggestedCategoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
-      const subOpts = subOptionsHtml(p.suggestedCategoryId, p.subCategory||'');
-      const accOpts = '<option value="">选择付款账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
+      const catList = isInc ? incsSorted : catsSorted;
+      const catOpts = '<option value="">'+(isInc ? '选择收入类型…' : '选择分类…')+'</option>' + catList.map(function(c){ return '<option value="'+esc(c.id)+'"'+(p.suggestedCategoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
+      const subOpts = subOptionsHtml(p.suggestedCategoryId, p.subCategory||'', isInc ? 'income' : 'expense');
+      const accOpts = '<option value="">'+(isInc ? '选择收款账户…' : '选择付款账户…')+'</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
       fieldsHtml = '<div class="p-fields"><select class="p-cat">'+catOpts+'</select><select class="p-sub">'+subOpts+'</select><select class="p-acc">'+accOpts+'</select></div>';
     }
-    const badge = match ? '<span class="badge b-match">已匹配手动记录</span>' : (p.recurringId ? '<span class="badge b-recur">'+(isTP?'定期转账':'定期账单')+'</span>' : '<span class="badge b-pending">待确认</span>');
-    const confirmLabel = isTP ? '确认转账入账' : (match ? '合并并确认入账' : '确认分类并入账');
+    const badge = match ? '<span class="badge b-match">已匹配手动记录</span>' : (p.recurringId ? '<span class="badge b-recur">'+(isTP?'定期转账':(isInc?'定期收入':'定期账单'))+'</span>' : '<span class="badge b-pending">待确认</span>');
+    const confirmLabel = isTP ? '确认转账入账' : (isInc ? '确认收入入账' : (match ? '合并并确认入账' : '确认分类并入账'));
     return '<div class="pending-item" data-pid="'+esc(p.id)+'">' +
       '<div class="p-top"><div><div class="p-amt">¥'+money(p.amount)+'</div><div class="p-desc">'+esc(p.merchant||'—')+(p.item && p.item!==p.merchant ? ' · '+esc(p.item) : '')+'</div><div class="p-meta">'+esc(p.date)+' '+esc(p.time||'')+' · '+esc(p.sourceName||'账单')+(isTP?' · '+esc(accountName(p.accountId))+' → '+esc(accountName(p.toAccountId)):'')+(p.rawPay?' · 原支付：'+esc(p.rawPay):'')+'</div></div>'+badge+'</div>' +
       (match?'<div class="hint hint-match" style="margin-top:5px">可能对应手动：'+esc(match.date)+' '+esc(match.merchant||'')+' ¥'+money(match.amount)+'（确认入账时会合并，不重复计）</div>':'') +
@@ -1307,7 +1311,7 @@ function renderRecon(){
   }).join('');
 }
 function findManualMatch(p){
-  if (p && p.pendingType === 'transfer') return null;
+  if (p && (p.pendingType === 'transfer' || p.pendingType === 'income')) return null;
   return state.entries.filter(function(e){
     return e.type==='expense' && e.source==='manual' && Math.abs(e.amount-p.amount)<0.005 && Math.abs(dateDiff(e.date,p.date))<=1;
   }).sort(function(a,b){ return Math.abs(dateDiff(a.date,p.date))-Math.abs(dateDiff(b.date,p.date)); })[0] || null;
@@ -1671,10 +1675,14 @@ function renderRecurringSettings(){
   const list = state.recurrings || [];
   $('settingsRecurring').innerHTML = list.length ? list.map(function(r){
     const isT = r.type === 'transfer';
+    const isInc = r.type === 'income';
     const meta = isT
       ? '每月 '+esc(r.day)+' 日 · 转账 '+esc(accountName(r.accountId))+' → '+esc(accountName(r.toAccountId))
-      : '每月 '+esc(r.day)+' 日 · '+esc((category(r.categoryId,'expense')||{name:'未分类'}).name)+' · '+esc(accountName(r.accountId));
-    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(r.name)+' · ¥'+money(r.amount)+(isT?' <span class="badge b-recur">转账</span>':'')+'</div><div class="cat-subs">'+meta+(r.lastCreatedMonth===curM?' · 本月已生成':'')+'</div></div><div class="cat-actions"><button class="del" data-del-rec="'+esc(r.id)+'">删除</button></div></div>';
+      : (isInc
+        ? '每月 '+esc(r.day)+' 日 · 收入 '+esc((category(r.categoryId,'income')||{name:'未分类'}).name)+' · '+esc(accountName(r.accountId))
+        : '每月 '+esc(r.day)+' 日 · '+esc((category(r.categoryId,'expense')||{name:'未分类'}).name)+' · '+esc(accountName(r.accountId)));
+    const badge = isT ? ' <span class="badge b-recur">转账</span>' : (isInc ? ' <span class="badge b-recur">收入</span>' : '');
+    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(r.name)+' · ¥'+money(r.amount)+badge+'</div><div class="cat-subs">'+meta+(r.lastCreatedMonth===curM?' · 本月已生成':'')+'</div></div><div class="cat-actions"><button class="del" data-del-rec="'+esc(r.id)+'">删除</button></div></div>';
   }).join('') : '<div class="empty">还没有定期账单</div>';
   const daySel = $('recDay');
   if (!daySel.options.length) {
@@ -1683,15 +1691,19 @@ function renderRecurringSettings(){
     daySel.innerHTML = opts;
   }
   const isTransfer = ui.recType === 'transfer';
+  const isIncome = ui.recType === 'income';
   $('recTypeSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-rectype') === ui.recType); });
   $('recCatWrap').classList.toggle('hidden', isTransfer);
   $('recAccWrap').classList.toggle('hidden', isTransfer);
   $('recFromWrap').classList.toggle('hidden', !isTransfer);
   $('recToWrap').classList.toggle('hidden', !isTransfer);
+  $('recCatLbl').textContent = isIncome ? '收入类型' : '消费分类';
+  $('recAccLbl').textContent = isIncome ? '收款账户' : '付款账户';
+  $('recName').placeholder = isIncome ? '如：工资' : '如：房租';
   const catSel = $('recCat'), prevCat = catSel.value;
-  const cats = sortCatsByUse(state.categories, recentCategoryCounts());
+  const cats = sortCatsByUse(isIncome ? state.incomeCategories : state.categories, recentCategoryCounts());
   catSel.innerHTML = cats.map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'; }).join('');
-  if (prevCat && state.categories.some(function(c){ return c.id===prevCat; })) catSel.value = prevCat;
+  if (prevCat && cats.some(function(c){ return c.id===prevCat; })) catSel.value = prevCat;
   fillRecAccSelect($('recAcc'));
   fillRecAccSelect($('recFromAcc'));
   fillRecAccSelect($('recToAcc'));
@@ -2130,8 +2142,9 @@ $('reconKpis').addEventListener('click', function(){});
 $('pendingList').addEventListener('change', function(e){
   if (!e.target.closest('.p-cat')) return;
   const item = e.target.closest('.pending-item'); if (!item) return;
+  const p = state.pending.filter(function(x){ return x.id===item.getAttribute('data-pid'); })[0];
   const subSel = item.querySelector('.p-sub');
-  if (subSel) subSel.innerHTML = subOptionsHtml(item.querySelector('.p-cat').value, '');
+  if (subSel) subSel.innerHTML = subOptionsHtml(item.querySelector('.p-cat').value, '', p && p.pendingType === 'income' ? 'income' : 'expense');
 });
 $('pendingList').addEventListener('click', function(e){
   const item = e.target.closest('.pending-item'); if (!item) return;
@@ -2156,6 +2169,21 @@ $('pendingList').addEventListener('click', function(e){
       });
       state.pending = state.pending.filter(function(x){return x.id!==pid;});
       saveState(); renderAll(); toast('已确认转账入账');
+      return;
+    }
+    if (p.pendingType === 'income') {
+      const cat = item.querySelector('.p-cat').value;
+      const sub = item.querySelector('.p-sub') ? item.querySelector('.p-sub').value : '';
+      const acc = item.querySelector('.p-acc').value;
+      if (!cat) { toast('请先选择收入类型'); item.querySelector('.p-cat').focus(); return; }
+      if (!acc) { toast('请选择收款账户'); item.querySelector('.p-acc').focus(); return; }
+      state.entries.push({
+        id: uid('e_'), source:'recurring', createdAt:new Date().toISOString(), importKey:p.importKey,
+        type:'income', amount:p.amount, date:p.date, time:p.time, accountId:acc, categoryId:cat, subCategory:sub || '',
+        merchant:p.merchant || p.item || '', note:''
+      });
+      state.pending = state.pending.filter(function(x){return x.id!==pid;});
+      saveState(); renderAll(); toast('已确认收入入账');
       return;
     }
     const cat = item.querySelector('.p-cat').value;
@@ -2287,15 +2315,19 @@ $('settingsRecurring').addEventListener('click', function(e){
 });
 $('recTypeSeg').addEventListener('click', function(e){
   const b = e.target.closest('[data-rectype]'); if (!b) return;
-  const next = b.getAttribute('data-rectype') === 'transfer' ? 'transfer' : 'expense';
+  const rawType = b.getAttribute('data-rectype');
+  const next = (rawType === 'transfer' || rawType === 'income') ? rawType : 'expense';
   if (ui.recType === next) return;
+  const order = ['expense','income','transfer'];
+  const dir = order.indexOf(next) >= order.indexOf(ui.recType) ? 'right' : 'left';
   ui.recType = next;
   renderRecurringSettings();
   moveSegThumb($('recTypeSeg'), true);
-  animatePanel($('recFormBody'), next === 'transfer' ? 'right' : 'left');
+  animatePanel($('recFormBody'), dir);
 });
 $('addRecurringBtn').addEventListener('click', function(){
   const isT = ui.recType === 'transfer';
+  const isInc = ui.recType === 'income';
   const name = $('recName').value.trim();
   const amount = Number(String($('recAmount').value).replace(/[^\d.]/g,''));
   const day = Math.min(31, Math.max(1, Number($('recDay').value)||1));
@@ -2309,14 +2341,14 @@ $('addRecurringBtn').addEventListener('click', function(){
     if (!toAccountId) return toast('请选择转入账户');
     if (accountId === toAccountId) return toast('转出和转入账户不能相同');
   } else {
-    if (!categoryId) return toast('请选择消费分类');
-    if (!accountId) return toast('请选择付款账户');
+    if (!categoryId) return toast(isInc ? '请选择收入类型' : '请选择消费分类');
+    if (!accountId) return toast(isInc ? '请选择收款账户' : '请选择付款账户');
   }
   if (state.recurrings.some(function(r){ return r.name===name; })) return toast('已有同名定期账单');
   const now = new Date(), curM = monthOf(now);
   const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
   const due = curM + '-' + String(Math.min(day, dim)).padStart(2,'0');
-  const rec = { id: uid('r_'), type: isT ? 'transfer' : 'expense', name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', createdAt: new Date().toISOString() };
+  const rec = { id: uid('r_'), type: isT ? 'transfer' : (isInc ? 'income' : 'expense'), name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', createdAt: new Date().toISOString() };
   if (isT) rec.toAccountId = toAccountId; else rec.categoryId = categoryId;
   state.recurrings.push(rec);
   $('recName').value = ''; $('recAmount').value = '';
