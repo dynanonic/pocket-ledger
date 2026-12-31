@@ -97,6 +97,8 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .chip{border:1px solid var(--ctrl-border);background:var(--ctrl-bg);box-shadow:var(--ctrl-shadow);border-radius:999px;padding:6px 11px;font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px}
 .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .chip.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-dark);font-weight:700}
+.cat-chip{font-weight:600}
+.cat-chip.active{color:var(--ink);font-weight:800;box-shadow:var(--ctrl-shadow),0 2px 10px rgba(15,23,42,.08)}
 .sub-field{margin-top:-4px;padding-left:10px;border-left:2px solid var(--primary-soft)}
 .sub-chips .chip{padding:5px 10px;font-size:12px}
 .sub-chips .chip.active{background:var(--glass-bg-strong);border-color:var(--primary);color:var(--primary-dark)}
@@ -252,7 +254,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button type="button" class="picker-btn" id="toAccountPickerBtn" aria-label="选择转入账户"></button>
         </div>
         <div class="field" id="fieldCategory">
-          <div class="lbl">消费分类 <span class="hint">（自己确认；导入的记录也在这里确认）</span></div>
+          <div class="lbl">消费分类</div>
           <div class="chips" id="categoryChips"></div>
         </div>
         <div class="field hidden sub-field" id="fieldSubCategory">
@@ -609,14 +611,29 @@ function renderAccountSheet(){
   });
   $('accSheetList').innerHTML = html;
 }
+function hexRgba(hex, a){
+  let h = String(hex||'#94a3b8').replace('#','');
+  if (h.length === 3) h = h.split('').map(function(c){ return c+c; }).join('');
+  const n = parseInt(h, 16);
+  if (!isFinite(n)) return 'rgba(148,163,184,'+a+')';
+  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+function catChipStyle(color, active){
+  if (active) return 'background:linear-gradient(135deg,'+hexRgba(color, 0.46)+','+hexRgba(color, 0.2)+');border-color:'+hexRgba(color, 0.9);
+  return 'border-color:'+hexRgba(color, 0.55);
+}
 function renderCategoryChips(){
   const box = $('categoryChips');
   box.innerHTML = state.categories.map(function(c){
-    return '<button type="button" class="chip'+(ui.categoryId===c.id?' active':'')+'" data-cid="'+esc(c.id)+'"><i style="background:'+esc(c.color||'#94a3b8')+'"></i>'+esc(c.name)+'</button>';
+    const active = ui.categoryId===c.id;
+    const color = c.color||'#94a3b8';
+    return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-cid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
   }).join('');
   const ib = $('incomeCategoryChips');
   ib.innerHTML = state.incomeCategories.map(function(c){
-    return '<button type="button" class="chip'+(ui.incomeCatId===c.id?' active':'')+'" data-iid="'+esc(c.id)+'"><i style="background:'+esc(c.color||'#94a3b8')+'"></i>'+esc(c.name)+'</button>';
+    const active = ui.incomeCatId===c.id;
+    const color = c.color||'#94a3b8';
+    return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-iid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
   }).join('');
   renderSubChips();
 }
