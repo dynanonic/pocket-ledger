@@ -549,6 +549,22 @@ function accountBalance(id){
 }
 function accountLabel(a){ return a.name + ' (¥' + money(accountBalance(a.id)) + ')'; }
 function category(id, type){ const list = type==='income'?state.incomeCategories:state.categories; const c=list.filter(function(x){return x.id===id;})[0]; return c||null; }
+function recentCategoryCounts(){
+  const d = new Date(); d.setDate(d.getDate()-29);
+  const cutoff = todayStr(d);
+  const counts = {};
+  state.entries.forEach(function(e){
+    if (e.type!=='expense' && e.type!=='income') return;
+    if (!e.date || e.date < cutoff || !e.categoryId) return;
+    counts[e.categoryId] = (counts[e.categoryId]||0) + 1;
+  });
+  return counts;
+}
+function sortCatsByUse(list, counts){
+  return list.map(function(c,i){ return {c:c, i:i, n:counts[c.id]||0}; })
+    .sort(function(a,b){ return (b.n-a.n) || (a.i-b.i); })
+    .map(function(x){ return x.c; });
+}
 function shiftMonth(m, delta){ const p=m.split('-').map(Number); const d=new Date(p[0], p[1]-1+delta, 1); return monthOf(d); }
 function dateDiff(a,b){ return Math.round((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
 
@@ -628,14 +644,17 @@ function catChipStyle(color, active){
   return 'border-color:'+hexRgba(color, 0.55);
 }
 function renderCategoryChips(){
+  const counts = recentCategoryCounts();
+  const cats = sortCatsByUse(state.categories, counts);
+  const incs = sortCatsByUse(state.incomeCategories, counts);
   const box = $('categoryChips');
-  box.innerHTML = state.categories.map(function(c){
+  box.innerHTML = cats.map(function(c){
     const active = ui.categoryId===c.id;
     const color = c.color||'#94a3b8';
     return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-cid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
   }).join('');
   const ib = $('incomeCategoryChips');
-  ib.innerHTML = state.incomeCategories.map(function(c){
+  ib.innerHTML = incs.map(function(c){
     const active = ui.incomeCatId===c.id;
     const color = c.color||'#94a3b8';
     return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-iid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
@@ -771,9 +790,10 @@ function renderRecon(){
     box.innerHTML = '<div class="empty">本月没有待核对项。<br>点上方「选择账单文件」导入微信 / 支付宝 / 京东 / 银行账单。</div>';
     return;
   }
+  const catsSorted = sortCatsByUse(state.categories, recentCategoryCounts());
   box.innerHTML = pendingMonth.map(function(p){
     const match = findManualMatch(p);
-    const catOpts = '<option value="">选择分类…</option>' + state.categories.map(function(c){ return '<option value="'+esc(c.id)+'"'+(p.suggestedCategoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
+    const catOpts = '<option value="">选择分类…</option>' + catsSorted.map(function(c){ return '<option value="'+esc(c.id)+'"'+(p.suggestedCategoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
     const subOpts = subOptionsHtml(p.suggestedCategoryId, p.subCategory||'');
     const accOpts = '<option value="">选择付款账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
     return '<div class="pending-item" data-pid="'+esc(p.id)+'">' +
@@ -881,15 +901,16 @@ function barHtml(name, amt, total, color){
 }
 
 function renderSettings(){
+  const counts = recentCategoryCounts();
   $('settingsAccounts').innerHTML = state.accounts.map(function(a){
     const bal = accountBalance(a.id);
     return '<div class="settings-row"><div class="cat-meta"><div>'+esc(a.name)+'</div><div class="cat-subs'+(bal<0?' bal-neg':'')+'">余额 ¥'+money(bal)+'</div></div><div class="cat-actions"><button class="link" data-rename-acc="'+esc(a.id)+'">改名</button><button class="link" data-set-bal="'+esc(a.id)+'">余额</button><button class="del" data-del-acc="'+esc(a.id)+'">删除</button></div></div>';
   }).join('');
-  $('settingsCategories').innerHTML = state.categories.map(function(c){
+  $('settingsCategories').innerHTML = sortCatsByUse(state.categories, counts).map(function(c){
     const subs = Array.isArray(c.subs) ? c.subs : [];
     return '<div class="settings-row"><div class="cat-meta"><div><i class="chip" style="padding:0;border:none"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+esc(c.color||'#94a3b8')+';margin-right:6px"></i>'+esc(c.name)+'</i></div><div class="cat-subs">'+(subs.length?esc(subs.join(' / ')):'未设置二级分类')+'</div></div><div class="cat-actions"><button class="link" data-rename-cat="'+esc(c.id)+'">改名</button><button class="link" data-edit-subs="'+esc(c.id)+'">二级分类</button><button class="del" data-del-cat="'+esc(c.id)+'">删除</button></div></div>';
   }).join('');
-  $('settingsIncomeCats').innerHTML = state.incomeCategories.map(function(c){
+  $('settingsIncomeCats').innerHTML = sortCatsByUse(state.incomeCategories, counts).map(function(c){
     return '<div class="settings-row"><span>'+esc(c.name)+'</span><div class="cat-actions"><button class="link" data-rename-inc="'+esc(c.id)+'">改名</button><button class="del" data-del-inc="'+esc(c.id)+'">删除</button></div></div>';
   }).join('');
 }
