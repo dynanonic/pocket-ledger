@@ -1,5 +1,5 @@
 /* 随手账本 Service Worker：离线缓存静态文件，账单 xlsx 解析库走运行时缓存 */
-const CACHE = 'pocket-ledger-v30';
+const CACHE = 'pocket-ledger-v31';
 const CORE = [
   './',
   './index.html',
@@ -73,3 +73,8 @@ function networkFirst(req) {
     });
   });
 }
+
+// 页面可主动要求新版本立即接管（配合 index.html 的「检查更新」）
+self.addEventListener('message', function (e) {
+  if (e && e.data === 'SKIP_WAITING') self.skipWaiting();
+});

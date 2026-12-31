@@ -598,7 +598,9 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <input type="file" id="importJsonFile" accept=".json" hidden>
           <button class="ghost danger" id="clearDataBtn">清空全部数据</button>
         </div>
+        <div class="settings-row"><span class="muted tiny" id="versionInfo">版本 —</span><button class="link" id="checkUpdateBtn">检查更新</button></div>
         <div class="hint" style="margin-top:10px">备份文件可发到微信文件传输助手 / 飞书 / iCloud 保存；换手机时用“导入 JSON 恢复”。清空后不可恢复，请先备份。</div>
+        <div class="hint" style="margin-top:6px;color:var(--danger-fg)">iPhone 上删除主屏幕图标会清掉本机数据：更新版本不用删图标，打开应用会自动更新。</div>
       </div>
     </section>
   </main>
@@ -624,6 +626,8 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 (function(){
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
+// 发版只改这一行：主屏幕应用会比对线上版本号并自动更新
+const APP_VERSION = '2026.12.31.4';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
 const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
 const ACCOUNT_KIND_LABEL = {};
@@ -2115,7 +2119,7 @@ $('opRow').addEventListener('click', function(e){
 });
 $('merchantInput').addEventListener('keydown', function(e){ if(e.key==='Enter') saveForm(); });
 $('tabbar').addEventListener('click', function(e){ const b=e.target.closest('button[data-view]'); if(b) switchView(b.getAttribute('data-view')); });
-$('btnQuickExport').addEventListener('click', function(){ saveFile('随手账本备份_'+stamp()+'.json', JSON.stringify({app:'pocket-ledger', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2), 'application/json'); toast('已生成备份'); });
+$('btnQuickExport').addEventListener('click', function(){ saveFile('随手账本备份_'+stamp()+'.json', JSON.stringify({app:'pocket-ledger', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2), 'application/json'); markExported(); toast('已生成备份'); });
 document.querySelectorAll('.month-bar:not(#statsDateBar)').forEach(function(bar){
   bar.addEventListener('click', function(e){ const b=e.target.closest('[data-mstep]'); if(!b) return; setMonth(shiftMonth(ui.month, Number(b.getAttribute('data-mstep')))); });
   bar.querySelector('input[type=month]').addEventListener('change', function(e){ if(e.target.value){ ui.month=e.target.value; renderAll(); } });
@@ -2363,7 +2367,7 @@ $('addRecurringBtn').addEventListener('click', function(){
   $('recName').value = ''; $('recAmount').value = '';
   saveState(); processRecurrings(); renderAll(); toast('已添加定期账单');
 });
-$('exportJsonBtn').addEventListener('click', function(){ saveFile('随手账本备份_'+stamp()+'.json', JSON.stringify({app:'pocket-ledger', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2), 'application/json'); });
+$('exportJsonBtn').addEventListener('click', function(){ saveFile('随手账本备份_'+stamp()+'.json', JSON.stringify({app:'pocket-ledger', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2), 'application/json'); markExported(); });
 $('exportCsvBtn').addEventListener('click', function(){ saveFile('随手账本明细_'+stamp()+'.csv', buildCSV(), 'text/csv;charset=utf-8'); });
 $('importJsonBtn').addEventListener('click', function(){ $('importJsonFile').click(); });
 $('importJsonFile').addEventListener('change', function(e){
@@ -2397,22 +2401,91 @@ document.addEventListener('visibilitychange', function(){
   if (document.visibilityState !== 'visible') return;
   const n = processRecurrings();
   if (n) { renderAll(); toast('已生成 '+n+' 条定期账单待确认'); }
+  checkUpdate(false);
+  probeVersion(false);
 });
+// ============ 版本与自动更新 ============
+function markExported(){
+  if (!state.settings) state.settings = {};
+  state.settings.lastExportAt = new Date().toISOString();
+  saveState(); renderVersionInfo();
+}
+function daysSince(iso){
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  return isFinite(t) ? Math.floor((Date.now()-t)/86400000) : null;
+}
+function renderVersionInfo(){
+  const el = $('versionInfo'); if (!el) return;
+  const d = daysSince(state.settings && state.settings.lastExportAt);
+  el.textContent = '版本 '+APP_VERSION+' · '+(d==null ? '还没备份过' : (d<=0 ? '今天已备份' : d+' 天前备份'));
+  const sub = $('topSub');
+  if (sub && !sub.dataset.updateHint) sub.textContent = (state.entries.length && (d==null || d>=21)) ? '数据仅存本机 · 建议导出备份' : '数据仅存本机 · 不上传';
+}
+let swReg = null, reloading = false;
+function showNewVersionHint(){
+  const sub = $('topSub'); if (!sub) return;
+  sub.dataset.updateHint = '1';
+  sub.textContent = '有新版本 · 点这里更新';
+  sub.onclick = function(){ saveState(); location.reload(); };
+}
+// 版本探测：不依赖 Service Worker 是否换版，直接比对线上 HTML 里的 APP_VERSION
+async function probeVersion(manual){
+  try {
+    const last = Number(localStorage.getItem('pocket_ver_check') || 0);
+    if (!manual && Date.now() - last < 30*60*1000) return false;
+    const r = await fetch('./index.html?t=' + Date.now(), {cache:'no-store'});
+    if (!r || !r.ok) return false;
+    const doc = await r.text();
+    const m = doc.match(/APP_VERSION\s*=\s*'([^']+)'/);
+    localStorage.setItem('pocket_ver_check', String(Date.now()));
+    if (!m || m[1] === APP_VERSION) { try{ sessionStorage.removeItem('pocket_ver_reloaded'); }catch(e){} return false; }
+    const typing = ($('amountInput') && String($('amountInput').value).trim()) || ui.editingId;
+    let alreadyReloaded = false;
+    try { alreadyReloaded = sessionStorage.getItem('pocket_ver_reloaded') === '1'; } catch(e){}
+    if (typing || alreadyReloaded) { showNewVersionHint(); return true; }
+    try { sessionStorage.setItem('pocket_ver_reloaded','1'); } catch(e){}
+    saveState(); toast('发现新版本，正在更新…');
+    setTimeout(function(){ location.reload(); }, 900);
+    return true;
+  } catch(e) { return false; }
+}
+async function checkUpdate(manual){
+  if (!('serviceWorker' in navigator)) { if (manual) toast('当前环境不支持自动更新'); return false; }
+  try {
+    swReg = swReg || await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'});
+    await swReg.update();
+    if (swReg.waiting) swReg.waiting.postMessage('SKIP_WAITING');
+    if (manual) toast('已检查更新，正在刷新…');
+    return !!swReg.waiting;
+  } catch(e) { if (manual) toast('检查更新失败，请检查网络'); return false; }
+}
 if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (!hadController || reloading) return;
+    const typing = ($('amountInput') && String($('amountInput').value).trim()) || ui.editingId;
+    reloading = true;
+    if (typing) { toast('有新版本，记完这一笔后到「设置 → 数据与备份 → 检查更新」'); return; }
+    saveState(); location.reload();
+  });
   window.addEventListener('load', function(){
-    let hadController = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if (reloaded) return; reloaded = true;
-      if (hadController) location.reload(); else hadController = true;
-    });
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
-      reg.update().catch(function(){});
-      document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') reg.update().catch(function(){}); });
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(function(reg){
+      swReg = reg; return reg.update().catch(function(){});
     }).catch(function(){});
   });
 }
+$('checkUpdateBtn').addEventListener('click', function(){
+  toast('正在检查更新…');
+  probeVersion(true).then(function(found){
+    if (found) return;
+    checkUpdate(true).then(function(){ setTimeout(function(){ location.reload(); }, 500); });
+  });
+});
+renderVersionInfo();
+probeVersion(false);
 // 调试接口（测试用）
-window.__ledger = { getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
+window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
 })();
 </script>
 </body>
