@@ -137,6 +137,20 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .kpi .k-sub{font-size:10.5px;color:var(--muted);margin-top:1px}
 .kpi.primary-k{background:var(--btn-grad);border-color:transparent;color:#fff}
 .kpi.primary-k .k-lbl,.kpi.primary-k .k-sub{color:rgba(255,255,255,.8)}
+.donut-card{padding:16px}
+.donut-wrap{display:flex;align-items:center;gap:16px}
+.donut{width:126px;height:126px;border-radius:50%;flex:none;position:relative;display:flex;align-items:center;justify-content:center}
+.donut::before{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--card)}
+.donut-hole{position:relative;text-align:center;max-width:96px}
+.donut-hole .d-lbl{font-size:10.5px;color:var(--muted);font-weight:700}
+.donut-hole .d-val{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
+.dm-list{flex:1;min-width:0}
+.dm-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.dm-row:last-child{border-bottom:none}
+.dm-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dm-lbl{font-size:12px;color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-lbl em{font-style:normal;font-size:10.5px;opacity:.75;margin-left:3px}
+.dm-val{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .file-btn{display:block;background:var(--primary-soft);color:var(--primary-dark);border:1px dashed var(--primary);border-radius:14px;padding:9px 10px;text-align:center;font-size:12.5px;font-weight:800;margin-top:16px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .checkline{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);margin-top:10px}
@@ -356,7 +370,15 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <button data-period="month" class="active">本月</button>
         <button data-period="year">本年</button>
       </div>
-      <div class="kpi-row" id="statsKpis"></div>
+      <div class="card donut-card">
+        <div class="donut-wrap">
+          <div class="donut" id="statsDonut">
+            <div class="donut-hole"><div class="d-lbl">收入</div><div class="d-val" id="statsDonutVal">¥0.00</div></div>
+          </div>
+          <div class="dm-list" id="statsDonutList"></div>
+        </div>
+        <div class="hint" id="statsNotes" style="margin-top:10px"></div>
+      </div>
       <div class="card">
         <div class="card-head"><b>消费分类</b><span class="muted tiny" id="statsCatSub"></span></div>
         <div id="statsCats"></div>
@@ -903,12 +925,33 @@ function renderStats(){
   $('statsDate').value = range && ui.statsDate ? ui.statsDate : todayStr();
   const pendList = state.pending.filter(function(p){ return p.date && p.date>=range.from && p.date<=range.to; });
   const pendingAmt = pendList.reduce(function(s,p){return s+p.amount;},0);
-  const depositN = list.filter(function(e){return e.type==='deposit';}).length;
-  $('statsKpis').innerHTML =
-    '<div class="kpi"><div class="k-lbl">收入</div><div class="k-val amt-inc">¥'+money(st.income)+'</div><div class="k-sub">'+st.nInc+' 笔</div></div>' +
-    '<div class="kpi"><div class="k-lbl">消费（已确认）</div><div class="k-val amt-exp">¥'+money(st.expense)+'</div><div class="k-sub">'+st.nExp+' 笔 · 待确认 ¥'+money(pendingAmt)+' 未计</div></div>' +
-    '<div class="kpi"><div class="k-lbl">存余（收入−消费）</div><div class="k-val">¥'+money(st.net)+'</div><div class="k-sub">不含转账 / 存款</div></div>' +
-    '<div class="kpi"><div class="k-lbl">存款</div><div class="k-val">¥'+money(st.deposit)+'</div><div class="k-sub">'+depositN+' 笔 · 转账 ¥'+money(st.transfer)+' 不计消费</div></div>';
+  const income = st.income, expense = st.expense, deposit = st.deposit;
+  const remain = Math.round((income - expense - deposit)*100)/100;
+  const segE = Math.max(0, expense), segD = Math.max(0, deposit), segR = Math.max(0, remain);
+  const ringSum = segE + segD + segR;
+  if (income <= 0 || ringSum <= 0) {
+    $('statsDonut').style.background = 'conic-gradient(var(--surface-2) 0 100%)';
+  } else {
+    const p1 = segE/ringSum*100, p2 = (segE+segD)/ringSum*100;
+    $('statsDonut').style.background = 'conic-gradient(var(--red) 0 '+p1.toFixed(2)+'%, var(--blue) '+p1.toFixed(2)+'% '+p2.toFixed(2)+'%, var(--primary) '+p2.toFixed(2)+'% 100%)';
+  }
+  $('statsDonutVal').textContent = '¥'+money(income);
+  const pctBase = remain < 0 ? ringSum : income;
+  const pctOf = function(v){ return income > 0 && pctBase > 0 ? (Math.round(v/pctBase*1000)/10)+'%' : ''; };
+  const donutRows = [
+    {name:'收入', dot:'var(--ink)', val:'¥'+money(income), cls:'', pct:''},
+    {name:'消费', dot:'var(--red)', val:'¥'+money(expense), cls:'amt-exp', pct:pctOf(segE)},
+    {name:'存款', dot:'var(--blue)', val:'¥'+money(deposit), cls:'amt-deposit', pct:pctOf(segD)},
+    {name:'存余', dot:'var(--primary)', val:'¥'+money(remain), cls:remain<0?'amt-exp':'', pct:pctOf(segR)}
+  ];
+  $('statsDonutList').innerHTML = donutRows.map(function(r){
+    return '<div class="dm-row"><span class="dm-dot" style="background:'+r.dot+'"></span><span class="dm-lbl">'+r.name+(r.pct?' <em>'+r.pct+'</em>':'')+'</span><span class="dm-val '+r.cls+'">'+r.val+'</span></div>';
+  }).join('');
+  const notes = [];
+  if (pendingAmt > 0) notes.push('待确认 ¥'+money(pendingAmt)+' 未计');
+  if (st.transfer > 0) notes.push('转账 ¥'+money(st.transfer)+' 不计消费');
+  $('statsNotes').textContent = notes.join(' · ');
+  $('statsNotes').classList.toggle('hidden', !notes.length);
   $('statsCatSub').textContent = range.label;
   const byCat = {}, bySub = {};
   list.filter(function(e){return e.type==='expense';}).forEach(function(e){
