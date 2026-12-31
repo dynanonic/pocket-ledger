@@ -171,6 +171,11 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .bal-row:last-child{border-bottom:none}
 .bal-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bal-neg,.cat-subs.bal-neg{color:var(--red)}
+.input-icon{position:relative}
+.input-icon .field-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted);pointer-events:none;z-index:1}
+.input-icon input{padding-left:38px;position:relative}
+.input-icon input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.picker-btn .field-ico{width:18px;height:18px;flex:none;color:var(--primary)}
 .picker-btn{display:flex;align-items:center;gap:10px;width:100%;background:var(--ctrl-bg);border:1px solid var(--ctrl-border);box-shadow:var(--ctrl-shadow);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--ink);text-align:left}
 .picker-btn::after{content:"";width:12px;height:8px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7280' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/contain}
 .picker-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
@@ -242,12 +247,11 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <input id="amountInput" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
         </div>
         <div class="grid2">
-          <label>日期<input type="date" id="dateInput"></label>
-          <label>时间<input type="time" id="timeInput"></label>
+          <div class="input-icon"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/></svg><input type="date" id="dateInput" aria-label="日期"></div>
+          <div class="input-icon"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><input type="time" id="timeInput" aria-label="时间"></div>
         </div>
         <div class="field">
-          <div class="lbl" id="lblAccount">付款账户</div>
-          <button type="button" class="picker-btn" id="accountPickerBtn" aria-label="选择账户"></button>
+          <button type="button" class="picker-btn" id="accountPickerBtn" aria-label="选择付款账户"></button>
         </div>
         <div class="field hidden" id="fieldTo">
           <div class="lbl">转入账户</div>
@@ -567,13 +571,14 @@ function renderAddSelects(){
   fillAccountSelect($('importDefaultAccount'), $('importDefaultAccount').value || '');
   $('importDefaultAccount').insertAdjacentHTML('afterbegin','<option value="">请选择（可不选）</option>');
 }
+const ACC_ICO = '<svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="14" rx="3.5"/><path d="M2.5 10h19"/><path d="M16.5 15h2.5"/></svg>';
 function renderAccountButtons(){
   if (!state.accounts.some(function(x){ return x.id===ui.accountId; }) && state.accounts.length) ui.accountId = state.accounts[0].id;
   if (!state.accounts.some(function(x){ return x.id===ui.toAccountId; }) && state.accounts.length) ui.toAccountId = state.accounts[0].id;
   const a = state.accounts.filter(function(x){ return x.id===ui.accountId; })[0];
   const b = state.accounts.filter(function(x){ return x.id===ui.toAccountId; })[0];
-  $('accountPickerBtn').innerHTML = '<span class="picker-name">'+esc(a?a.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(a?accountBalance(a.id):0)+'</span>';
-  $('toAccountPickerBtn').innerHTML = '<span class="picker-name">'+esc(b?b.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(b?accountBalance(b.id):0)+'</span>';
+  $('accountPickerBtn').innerHTML = ACC_ICO+'<span class="picker-name">'+esc(a?a.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(a?accountBalance(a.id):0)+'</span>';
+  $('toAccountPickerBtn').innerHTML = ACC_ICO+'<span class="picker-name">'+esc(b?b.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(b?accountBalance(b.id):0)+'</span>';
 }
 let sheetTarget = null;
 function openAccountSheet(target){
@@ -658,7 +663,7 @@ function renderTypeFields(){
   $('fieldCategory').classList.toggle('hidden', t !== 'expense');
   $('fieldSubCategory').classList.toggle('hidden', t !== 'expense' || !(category(ui.categoryId,'expense')||{subs:[]}).subs.length);
   $('fieldIncomeCategory').classList.toggle('hidden', t !== 'income');
-  $('lblAccount').textContent = t==='expense' ? '付款账户' : (t==='income' ? '收款账户' : (t==='transfer' ? '转出账户' : '转出账户'));
+  $('accountPickerBtn').setAttribute('aria-label', '选择'+(t==='expense' ? '付款账户' : (t==='income' ? '收款账户' : '转出账户')));
   $('lblMerchant').textContent = t==='expense' ? '商户 / 备注' : (t==='income' ? '来源 / 备注' : (t==='transfer' ? '备注（如：还信用卡 / 转零钱通）' : '存款去向'));
   $('merchantInput').placeholder = t==='expense' ? '例如：美团 · 午饭' : (t==='income' ? '例如：工资 / 利息' : (t==='transfer' ? '例如：光大→零钱通' : '例如：每月存款'));
 }
