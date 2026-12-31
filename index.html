@@ -2399,7 +2399,17 @@ document.addEventListener('visibilitychange', function(){
   if (n) { renderAll(); toast('已生成 '+n+' 条定期账单待确认'); }
 });
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+  window.addEventListener('load', function(){
+    let hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if (reloaded) return; reloaded = true;
+      if (hadController) location.reload(); else hadController = true;
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
+      reg.update().catch(function(){});
+      document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') reg.update().catch(function(){}); });
+    }).catch(function(){});
+  });
 }
 // 调试接口（测试用）
 window.__ledger = { getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };

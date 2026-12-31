@@ -1,5 +1,5 @@
 /* 随手账本 Service Worker：离线缓存静态文件，账单 xlsx 解析库走运行时缓存 */
-const CACHE = 'pocket-ledger-v29';
+const CACHE = 'pocket-ledger-v30';
 const CORE = [
   './',
   './index.html',
@@ -31,20 +31,9 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  // 同源静态资源：缓存优先，后台更新
+  // 同源静态资源：网络优先（3 秒超时退回缓存），保证联网时拿到最新版本、离线也能用
   if (url.origin === self.location.origin) {
-    e.respondWith(
-      caches.match(e.request).then(function (cached) {
-        const fetchP = fetch(e.request).then(function (resp) {
-          if (resp && resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-          }
-          return resp;
-        }).catch(function () { return cached; });
-        return cached || fetchP;
-      })
-    );
+    e.respondWith(networkFirst(e.request));
     return;
   }
   // 外部库（SheetJS）：缓存优先，网络兜底
@@ -62,3 +51,25 @@ self.addEventListener('fetch', function (e) {
     );
   }
 });
+
+function networkFirst(req) {
+  const cachedP = caches.match(req);
+  const netP = fetch(req).then(function (resp) {
+    if (resp && resp.ok) {
+      const copy = resp.clone();
+      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+    }
+    return resp;
+  });
+  return new Promise(function (resolve) {
+    let done = false;
+    function finish(r) { if (done || !r) return; done = true; resolve(r); }
+    const timer = setTimeout(function () {
+      cachedP.then(function (c) { if (c) finish(c); });
+    }, 3000);
+    netP.then(function (r) { clearTimeout(timer); finish(r); }, function () {
+      clearTimeout(timer);
+      cachedP.then(function (c) { finish(c || Response.error()); });
+    });
+  });
+}
