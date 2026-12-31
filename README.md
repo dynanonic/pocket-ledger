@@ -67,3 +67,18 @@ icons/              图标
 python -m http.server 8000
 # 打开 http://localhost:8000
 ```
+
+## 云同步（V1）
+
+数据仍是本地优先，可选挂一个 **GitHub 私有 Gist** 做云端快照，实现换手机/多设备不丢数据。
+
+- 入口：设置 → 数据与备份 → 云同步 → 设置
+- 需要两样东西：GitHub Token（Settings → Developer settings → Tokens，勾 **gist** 权限即可）、自定义**同步口令**
+- 云端只存**密文**：`PL1|salt|iv|ciphertext`（PBKDF2-SHA256 15 万次派生 + AES-GCM），口令不上传，忘了就解不开，只能凭本机数据重传
+- 操作：创建云端并绑定 / 连接已有（填同一 Gist ID + 口令）/ 立即同步 / 解除绑定
+- 合并规则：按记录 id 合并，同 id 取 `updatedAt` 较新的；删除写墓碑（保留 120 天）并跨设备生效；账户、分类、定期账单按 id 取并集
+- Token 与口令存在本机 `localStorage`（`pocket_ledger_cloud_v1`），**不会**写进 JSON 导出文件
+
+### 发版纪律
+
+每次发版只改 `index.html` 里的 `const APP_VERSION = '...';`，推送到 main 后，主屏幕应用打开或切回前台会自动比对版本并重载。忘记改号也能用「设置 → 数据与备份 → 检查更新」强制刷新。

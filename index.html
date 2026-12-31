@@ -599,6 +599,20 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button class="ghost danger" id="clearDataBtn">清空全部数据</button>
         </div>
         <div class="settings-row"><span class="muted tiny" id="versionInfo">版本 —</span><button class="link" id="checkUpdateBtn">检查更新</button></div>
+        <div class="settings-row" style="margin-top:8px"><span class="tiny"><b>云同步</b> <span class="muted tiny" id="cloudState">未绑定</span></span><button class="link" id="cloudToggleBtn">设置</button></div>
+        <div id="cloudPanel" class="hidden">
+          <div class="grid2">
+            <label>GitHub Token<input id="cloudToken" type="password" autocomplete="off" placeholder="只需 gist 权限"></label>
+            <label>同步口令<input id="cloudPass" type="password" autocomplete="off" placeholder="加密用，务必牢记"></label>
+          </div>
+          <div class="btn-row">
+            <button class="primary small" id="cloudBindBtn">创建云端并绑定</button>
+            <button class="ghost" id="cloudJoinBtn">连接已有</button>
+            <button class="ghost" id="cloudSyncBtn">立即同步</button>
+            <button class="ghost danger" id="cloudUnbindBtn">解除绑定</button>
+          </div>
+          <div class="hint" id="cloudHint"></div>
+        </div>
         <div class="hint" style="margin-top:10px">备份文件可发到微信文件传输助手 / 飞书 / iCloud 保存；换手机时用“导入 JSON 恢复”。清空后不可恢复，请先备份。</div>
         <div class="hint" style="margin-top:6px;color:var(--danger-fg)">iPhone 上删除主屏幕图标会清掉本机数据：更新版本不用删图标，打开应用会自动更新。</div>
       </div>
@@ -627,7 +641,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
 // 发版只改这一行：主屏幕应用会比对线上版本号并自动更新
-const APP_VERSION = '2026.12.31.4';
+const APP_VERSION = '2027.01.01.1';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
 const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
 const ACCOUNT_KIND_LABEL = {};
@@ -709,6 +723,7 @@ function normalizeState(s){
   });
   s.rules = s.rules || {};
   s.pending = s.pending || [];
+  s.tombstones = Array.isArray(s.tombstones) ? s.tombstones.filter(function(t){ return t && t.id; }) : [];
   s.entries = Array.isArray(s.entries) ? s.entries : [];
   s.budgets = s.budgets && typeof s.budgets === 'object' ? s.budgets : {};
   if (s.budgets.monthly || s.budgets.yearly) {
@@ -1171,6 +1186,7 @@ function saveForm(){
     entry = { id: uid('e_'), source:'manual', createdAt: new Date().toISOString() };
   }
   entry.type = ui.type; entry.amount = Math.round(amount*100)/100; entry.date = date; entry.time = time;
+  entry.updatedAt = nowIso();
   entry.accountId = accountId; entry.merchant = merchant;
   if (ui.type === 'expense') {
     entry.categoryId = ui.categoryId; entry.subCategory = ui.subCategory || ''; entry.toAccountId = null;
@@ -2071,12 +2087,15 @@ $('deleteEntryBtn').addEventListener('click', function(){
   const entry = state.entries[idx];
   if (!confirm('确定删除这笔记录？删除后可点「撤销」恢复。')) return;
   state.entries.splice(idx,1);
+  markDeleted(entry.id);
   saveState(); resetEditing();
   $('amountInput').value=''; $('merchantInput').value='';
   renderAll();
   toast('已删除', {label:'撤销', fn:function(){
     const at = Math.min(idx, state.entries.length);
+    entry.updatedAt = nowIso();
     state.entries.splice(at,0,entry);
+    unmarkDeleted(entry.id);
     saveState(); renderAll(); toast('已恢复');
   }});
 });
@@ -2205,7 +2224,7 @@ $('pendingList').addEventListener('click', function(e){
     if (!cat) { toast('请先选择消费分类'); item.querySelector('.p-cat').focus(); return; }
     if (!acc) { toast('请选择付款账户'); item.querySelector('.p-acc').focus(); return; }
     const match = findManualMatch(p);
-    if (match) state.entries = state.entries.filter(function(x){ return x.id !== match.id; });
+    if (match) { state.entries = state.entries.filter(function(x){ return x.id !== match.id; }); markDeleted(match.id); }
     const isRec = !!p.recurringId;
     state.entries.push({
       id: uid('e_'), source: isRec ? 'recurring' : 'import', createdAt:new Date().toISOString(), importKey:p.importKey,
@@ -2484,8 +2503,276 @@ $('checkUpdateBtn').addEventListener('click', function(){
 });
 renderVersionInfo();
 probeVersion(false);
+// ============ 云同步：GitHub 私有 Gist + 端到端加密 ============
+const CLOUD_KEY = 'pocket_ledger_cloud_v1';
+const CLOUD_FILE = 'ledger.enc.txt';
+const CLOUD_TAG = 'PL1';
+let cloudCfg = loadCloudCfg();
+let cloudBusy = false;
+
+function nowIso(){ return new Date().toISOString(); }
+function markDeleted(id){
+  if (!id) return;
+  state.tombstones = (state.tombstones || []).filter(function(t){ return t.id !== id; });
+  state.tombstones.push({ id: id, deletedAt: nowIso() });
+}
+function unmarkDeleted(id){
+  state.tombstones = (state.tombstones || []).filter(function(t){ return t.id !== id; });
+}
+function loadCloudCfg(){
+  try { return JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}') || {}; } catch(e){ return {}; }
+}
+function saveCloudCfg(){
+  try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg)); } catch(e){}
+  renderCloud();
+}
+function b64enc(u8){
+  const a = new Uint8Array(u8);
+  let s = '';
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s);
+}
+function b64dec(str){
+  const s = atob(str);
+  const a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+async function deriveKey(pass, salt){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt: salt, iterations: 150000, hash:'SHA-256' },
+    base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+}
+async function sealJson(obj, pass){
+  if (!crypto.subtle) throw new Error('当前环境不支持加密（需 https 打开）');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(pass, salt);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv: iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return [CLOUD_TAG, b64enc(salt), b64enc(iv), b64enc(new Uint8Array(ct))].join('|');
+}
+async function openPayload(txt, pass){
+  const parts = String(txt || '').trim().split('|');
+  if (parts.length !== 4 || parts[0] !== CLOUD_TAG) throw new Error('云端文件格式不对');
+  const key = await deriveKey(pass, b64dec(parts[1]));
+  let pt;
+  try {
+    pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64dec(parts[2]) }, key, b64dec(parts[3]));
+  } catch(e) {
+    throw new Error('口令不对，解不开云端数据');
+  }
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function ghHeaders(){
+  return {
+    'Authorization': 'Bearer ' + (cloudCfg.token || ''),
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+}
+async function ghJson(url, opts){
+  opts = opts || {};
+  const r = await fetch(url, {
+    method: opts.method || 'GET',
+    headers: ghHeaders(),
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    cache: 'no-store'
+  });
+  if (r.status === 401) throw new Error('Token 无效或已过期');
+  if (r.status === 403) throw new Error('无权限或触发限流，稍后再试');
+  if (opts.allow404 && r.status === 404) return null;
+  if (!r.ok) throw new Error('GitHub 返回 ' + r.status);
+  return r.json();
+}
+async function cloudCreate(payload){
+  const j = await ghJson('https://api.github.com/gists', {
+    method:'POST',
+    body: { description:'口袋账本 加密快照', public:false, files: (function(){ const o={}; o[CLOUD_FILE]={content:payload}; return o; })() }
+  });
+  return j.id;
+}
+async function cloudRead(){
+  const j = await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId) + '?t=' + Date.now(), { allow404:true });
+  if (!j || !j.files || !j.files[CLOUD_FILE]) return null;
+  const f = j.files[CLOUD_FILE];
+  if (f.truncated && f.raw_url) {
+    const r = await fetch(f.raw_url, { cache:'no-store' });
+    if (!r.ok) throw new Error('读取云端内容失败');
+    return await r.text();
+  }
+  return f.content || null;
+}
+async function cloudWrite(payload){
+  const files = {};
+  files[CLOUD_FILE] = { content: payload };
+  await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: files } });
+}
+function stampEntry(e){
+  if (e && !e.updatedAt) e.updatedAt = e.createdAt || nowIso();
+  return e;
+}
+function pruneTombstones(list){
+  const cut = Date.now() - 120*86400000;
+  return (list || []).filter(function(t){
+    const d = new Date(t.deletedAt).getTime();
+    return !isFinite(d) || d >= cut;
+  });
+}
+function snapshot(){
+  return JSON.parse(JSON.stringify({
+    schema: 3,
+    updatedAt: nowIso(),
+    entries: (state.entries || []).map(function(e){ return stampEntry(e); }),
+    tombstones: pruneTombstones(state.tombstones),
+    accounts: state.accounts || [],
+    categories: state.categories || [],
+    incomeCategories: state.incomeCategories || [],
+    recurrings: state.recurrings || [],
+    rules: state.rules || {},
+    budgets: state.budgets || {},
+    settings: state.settings || {}
+  }));
+}
+function mergeList(key, local, remote){
+  const map = {};
+  (local || []).forEach(function(x){ if (x && x.id) map[x.id] = x; });
+  (remote || []).forEach(function(x){
+    if (!x || !x.id) return;
+    const cur = map[x.id];
+    if (!cur) { map[x.id] = x; return; }
+    if ((x.updatedAt || '') > (cur.updatedAt || '')) map[x.id] = x;
+  });
+  return Object.keys(map).map(function(k){ return map[k]; });
+}
+function mergeSnapshot(local, remote){
+  const out = { schema:3, updatedAt: nowIso() };
+  const map = {};
+  function put(e){
+    if (!e || !e.id) return;
+    stampEntry(e);
+    const cur = map[e.id];
+    if (!cur || (e.updatedAt || '') > (cur.updatedAt || '')) map[e.id] = e;
+  }
+  (local.entries || []).forEach(put);
+  (remote.entries || []).forEach(put);
+  const tb = {};
+  pruneTombstones(local.tombstones).forEach(function(t){ if (!tb[t.id] || t.deletedAt > tb[t.id]) tb[t.id] = t.deletedAt; });
+  pruneTombstones(remote.tombstones).forEach(function(t){ if (!tb[t.id] || t.deletedAt > tb[t.id]) tb[t.id] = t.deletedAt; });
+  Object.keys(tb).forEach(function(id){
+    const e = map[id];
+    if (e && (e.updatedAt || '') <= tb[id]) delete map[id];
+  });
+  out.entries = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){
+    return ((a.date||'') + (a.time||'')).localeCompare((b.date||'') + (b.time||''));
+  });
+  out.tombstones = Object.keys(tb).map(function(id){ return { id:id, deletedAt:tb[id] }; });
+  out.accounts = mergeList('accounts', local.accounts, remote.accounts);
+  out.categories = mergeList('categories', local.categories, remote.categories);
+  out.incomeCategories = mergeList('incomeCategories', local.incomeCategories, remote.incomeCategories);
+  out.recurrings = mergeList('recurrings', local.recurrings, remote.recurrings);
+  out.rules = Object.assign({}, remote.rules || {}, local.rules || {});
+  const lb = local.budgets || {}, rb = remote.budgets || {};
+  out.budgets = (JSON.stringify(lb) !== '{}' && JSON.stringify(lb) !== '{"monthly":null,"yearly":null}') ? lb : rb;
+  out.settings = Object.assign({}, remote.settings || {}, local.settings || {});
+  return out;
+}
+function applySnapshot(s){
+  state.entries = s.entries || [];
+  state.tombstones = s.tombstones || [];
+  ['accounts','categories','incomeCategories','recurrings','rules','budgets'].forEach(function(k){
+    if (s[k] != null) state[k] = s[k];
+  });
+  if (s.settings) state.settings = Object.assign({}, state.settings, s.settings);
+  state = normalizeState(state);
+  saveState();
+  renderAll();
+  renderVersionInfo();
+}
+async function cloudSync(dir){
+  dir = dir || 'both';
+  if (cloudBusy) { toast('同步中，请稍候'); return; }
+  if (!cloudCfg.gistId || !cloudCfg.token || !cloudCfg.pass) { toast('请先填 Token 与口令并绑定云端'); openCloudPanel(true); return; }
+  cloudBusy = true;
+  try {
+    let remote = null;
+    if (dir !== 'push') {
+      const txt = await cloudRead();
+      if (txt) remote = await openPayload(txt, cloudCfg.pass);
+    }
+    let merged;
+    if (dir === 'push') merged = snapshot();
+    else if (!remote) { merged = snapshot(); if (dir === 'pull') { toast('云端还没有数据'); cloudBusy = false; return; } }
+    else merged = mergeSnapshot(snapshot(), remote);
+    applySnapshot(merged);
+    const payload = await sealJson(snapshot(), cloudCfg.pass);
+    await cloudWrite(payload);
+    cloudCfg.lastSyncAt = nowIso();
+    saveCloudCfg();
+    toast('已同步 · 本机 '+state.entries.length+' 条记录');
+  } catch(e) {
+    toast('同步失败：' + ((e && e.message) || e));
+  } finally {
+    cloudBusy = false;
+  }
+}
+function cloudStateText(){
+  if (!cloudCfg.gistId) return '未绑定';
+  const t = cloudCfg.lastSyncAt ? new Date(cloudCfg.lastSyncAt) : null;
+  const hh = t ? (('0'+t.getHours()).slice(-2) + ':' + ('0'+t.getMinutes()).slice(-2)) : '';
+  return '已绑定 · ' + (t ? ('上次同步 ' + (t.toDateString() === new Date().toDateString() ? '今天 ' : (t.getMonth()+1)+'/'+t.getDate()+' ') + hh) : '还没同步过');
+}
+function renderCloud(){
+  const el = $('cloudState');
+  if (el) el.textContent = cloudStateText();
+  const hint = $('cloudHint');
+  if (hint) hint.textContent = cloudCfg.gistId
+    ? ('云端 Gist：' + cloudCfg.gistId + ' · 内容已加密，只有本密码能解开。换手机时填同一个 Gist ID 与口令即可拉回。')
+    : '第一次用：填 Token（GitHub → Settings → Developer settings → Tokens，勾选 gist 权限）和自定义口令，点“创建云端并绑定”。口令丢失无法解密云端数据。';
+  const tok = $('cloudToken');
+  if (tok && cloudCfg.token) tok.value = cloudCfg.token;
+  const ps = $('cloudPass');
+  if (ps && cloudCfg.pass) ps.value = cloudCfg.pass;
+}
+function openCloudPanel(open){
+  const panel = $('cloudPanel');
+  if (!panel) return;
+  if (open) panel.classList.remove('hidden'); else panel.classList.toggle('hidden');
+}
+
+$('cloudToggleBtn').addEventListener('click', function(){ openCloudPanel(); });
+$('cloudBindBtn').addEventListener('click', async function(){
+  const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
+  if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
+  if (pass.length < 4) { toast('口令至少 4 位'); return; }
+  toast('正在创建云端…');
+  try {
+    const payload = await sealJson(snapshot(), pass);
+    const id = await cloudCreate(payload);
+    cloudCfg = { token:token, pass:pass, gistId:id, lastSyncAt:nowIso() };
+    saveCloudCfg(); toast('云端已创建并绑定');
+  } catch(e) { toast('创建失败：' + ((e && e.message) || e)); }
+});
+$('cloudJoinBtn').addEventListener('click', async function(){
+  const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
+  if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
+  const gid = (prompt('粘贴已有云端的 Gist ID（Gist 地址最后一段）') || '').trim();
+  if (!gid) return;
+  cloudCfg = { token:token, pass:pass, gistId:gid };
+  saveCloudCfg();
+  await cloudSync('pull');
+});
+$('cloudSyncBtn').addEventListener('click', function(){ cloudSync('both'); });
+$('cloudUnbindBtn').addEventListener('click', function(){
+  if (!confirm('解除绑定后本机数据保留，但不再同步。确定吗？')) return;
+  if (!confirm('云端加密快照仍留在 GitHub 上，需要清理请到 Gist 页面删除。继续解除绑定？')) return;
+  cloudCfg = {}; saveCloudCfg(); toast('已解除绑定');
+});
+renderCloud();
+
 // 调试接口（测试用）
-window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
+window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, snapshot:snapshot, mergeSnapshot:mergeSnapshot, cloudSync:cloudSync, markDeleted:markDeleted, cfg:function(){return cloudCfg;}, setCfg:function(c){ cloudCfg=c; return cloudCfg; }, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
 })();
 </script>
 </body>
