@@ -156,6 +156,24 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .bal-row:last-child{border-bottom:none}
 .bal-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bal-neg,.cat-subs.bal-neg{color:var(--red)}
+.picker-btn{display:flex;align-items:center;gap:10px;width:100%;background:var(--input);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--ink);text-align:left}
+.picker-btn::after{content:"";width:12px;height:8px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7280' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/contain}
+.picker-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.picker-bal{font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.sheet-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;opacity:0;transition:opacity .2s ease}
+.sheet-mask.show{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + var(--safe-bottom));max-height:72vh;overflow:auto;transform:translateY(100%);transition:transform .22s ease;box-shadow:0 -10px 40px rgba(15,23,42,.18)}
+.sheet.show{transform:translateY(0)}
+.sheet-handle{width:40px;height:4px;border-radius:999px;background:var(--line);margin:0 auto 10px}
+.sheet-title{font-size:14px;font-weight:800;margin-bottom:4px}
+.sheet-group{font-size:11.5px;color:var(--muted);font-weight:700;margin:10px 0 2px}
+.sheet-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 8px;border-bottom:1px solid var(--line-soft);font-size:14px;color:var(--ink);text-align:left;border-radius:12px}
+.sheet-row:last-child{border-bottom:none}
+.sheet-row.selected{background:var(--primary-soft);color:var(--primary-dark);font-weight:700}
+.sheet-row-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-row-bal{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+.sheet-row.selected .sheet-row-bal{color:var(--primary-dark)}
+.sheet-row .bal-neg{color:var(--red)}
 .filter-card{padding:12px}
 .filter-card .filter-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .filter-card .filter-row select{flex:1}
@@ -181,7 +199,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .toast-act{margin-left:8px;color:var(--toast-act);font-weight:800;text-decoration:underline;padding:0}
 .tips{font-size:12px;color:var(--muted);line-height:1.75}
 .primary:active,.ghost:active,.chip:active,.icon-btn:active,.month-bar button:active,.add-row button:active,.file-btn:active,.tabbar button:active{transform:scale(.96)}
-@media (min-width:620px){ body{background:var(--bg-outer)} #app{max-width:560px;margin:0 auto;min-height:100vh;background:var(--bg);box-shadow:0 0 40px rgba(15,23,42,.08)} .tabbar{max-width:536px;left:50%;right:auto;transform:translateX(-50%);width:100%} }
+@media (min-width:620px){ body{background:var(--bg-outer)} #app{max-width:560px;margin:0 auto;min-height:100vh;background:var(--bg);box-shadow:0 0 40px rgba(15,23,42,.08)} .tabbar{max-width:536px;left:50%;right:auto;transform:translateX(-50%);width:100%} .sheet{max-width:560px;left:50%;transform:translateX(-50%) translateY(100%)} .sheet.show{transform:translateX(-50%) translateY(0)} }
 </style>
 </head>
 <body>
@@ -214,11 +232,11 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         </div>
         <div class="field">
           <div class="lbl" id="lblAccount">付款账户</div>
-          <select id="accountSelect"></select>
+          <button type="button" class="picker-btn" id="accountPickerBtn" aria-label="选择账户"></button>
         </div>
         <div class="field hidden" id="fieldTo">
           <div class="lbl">转入账户</div>
-          <select id="toAccountSelect"></select>
+          <button type="button" class="picker-btn" id="toAccountPickerBtn" aria-label="选择转入账户"></button>
         </div>
         <div class="field" id="fieldCategory">
           <div class="lbl">消费分类 <span class="hint">（自己确认；导入的记录也在这里确认）</span></div>
@@ -378,6 +396,12 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
     <button data-view="stats"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>统计</button>
     <button data-view="settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>设置</button>
   </nav>
+  <div id="accSheetMask" class="sheet-mask hidden"></div>
+  <div id="accSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="accSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="accSheetTitle">选择账户</div>
+    <div class="sheet-list" id="accSheetList"></div>
+  </div>
   <div id="toast" class="toast"></div>
 </div>
 
@@ -524,10 +548,53 @@ function fillAccountSelect(sel, selected){
   if (selected && state.accounts.some(function(a){return a.id===selected;})) sel.value = selected;
 }
 function renderAddSelects(){
-  fillAccountSelect($('accountSelect'), ui.accountId);
-  fillAccountSelect($('toAccountSelect'), ui.toAccountId);
+  renderAccountButtons();
   fillAccountSelect($('importDefaultAccount'), $('importDefaultAccount').value || '');
   $('importDefaultAccount').insertAdjacentHTML('afterbegin','<option value="">请选择（可不选）</option>');
+}
+function renderAccountButtons(){
+  if (!state.accounts.some(function(x){ return x.id===ui.accountId; }) && state.accounts.length) ui.accountId = state.accounts[0].id;
+  if (!state.accounts.some(function(x){ return x.id===ui.toAccountId; }) && state.accounts.length) ui.toAccountId = state.accounts[0].id;
+  const a = state.accounts.filter(function(x){ return x.id===ui.accountId; })[0];
+  const b = state.accounts.filter(function(x){ return x.id===ui.toAccountId; })[0];
+  $('accountPickerBtn').innerHTML = '<span class="picker-name">'+esc(a?a.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(a?accountBalance(a.id):0)+'</span>';
+  $('toAccountPickerBtn').innerHTML = '<span class="picker-name">'+esc(b?b.name:'请选择账户')+'</span><span class="picker-bal">¥'+money(b?accountBalance(b.id):0)+'</span>';
+}
+let sheetTarget = null;
+function openAccountSheet(target){
+  sheetTarget = target;
+  $('accSheetTitle').textContent = target==='to' ? '选择转入账户' : (ui.type==='income' ? '选择收款账户' : (ui.type==='expense' ? '选择付款账户' : '选择转出账户'));
+  renderAccountSheet();
+  $('accSheetMask').classList.remove('hidden');
+  $('accSheet').classList.remove('hidden');
+  requestAnimationFrame(function(){
+    $('accSheetMask').classList.add('show');
+    $('accSheet').classList.add('show');
+  });
+}
+function closeAccountSheet(){
+  $('accSheetMask').classList.remove('show');
+  $('accSheet').classList.remove('show');
+  setTimeout(function(){
+    if (!$('accSheet').classList.contains('show')) {
+      $('accSheetMask').classList.add('hidden');
+      $('accSheet').classList.add('hidden');
+    }
+  }, 230);
+}
+function renderAccountSheet(){
+  const cur = sheetTarget==='to' ? ui.toAccountId : ui.accountId;
+  const groups = [{k:'wallet',label:'钱包'},{k:'bank',label:'银行卡'},{k:'credit',label:'信用卡'},{k:'cash',label:'现金'},{k:'other',label:'其他'}];
+  let html = '';
+  groups.forEach(function(g){
+    const list = state.accounts.filter(function(a){ return (a.kind||'other')===g.k; });
+    if (!list.length) return;
+    html += '<div class="sheet-group">'+g.label+'</div>' + list.map(function(a){
+      const bal = accountBalance(a.id);
+      return '<button type="button" class="sheet-row'+(a.id===cur?' selected':'')+'" data-acc-pick="'+esc(a.id)+'"><span class="sheet-row-name">'+esc(a.name)+'</span><span class="sheet-row-bal'+(bal<0?' bal-neg':'')+'">¥'+money(bal)+'</span></button>';
+    }).join('');
+  });
+  $('accSheetList').innerHTML = html;
 }
 function renderCategoryChips(){
   const box = $('categoryChips');
@@ -575,7 +642,7 @@ function saveForm(){
   if (!isFinite(amount) || amount <= 0) { toast('请输入大于 0 的金额'); $('amountInput').focus(); return; }
   const date = $('dateInput').value || todayStr();
   const time = $('timeInput').value || timeStr();
-  const accountId = $('accountSelect').value;
+  const accountId = ui.accountId;
   const merchant = $('merchantInput').value.trim();
   let entry;
   if (ui.editingId) {
@@ -593,7 +660,7 @@ function saveForm(){
   }
   else if (ui.type === 'income') { entry.categoryId = ui.incomeCatId; entry.subCategory = null; entry.toAccountId = null; state.settings.lastIncomeCat = ui.incomeCatId; }
   else if (ui.type === 'transfer') {
-    entry.toAccountId = $('toAccountSelect').value;
+    entry.toAccountId = ui.toAccountId;
     if (entry.accountId === entry.toAccountId) { toast('转出和转入账户不能相同'); return; }
     entry.categoryId = null; entry.subCategory = null;
   } else { entry.toAccountId = null; entry.categoryId = null; entry.subCategory = null; }
@@ -835,7 +902,6 @@ function editEntry(id){
   $('merchantInput').value = e.merchant || '';
   $('editingBar').classList.remove('hidden'); $('saveBtn').textContent = '保存修改';
   switchView('add'); renderTypeFields(); renderAddSelects(); renderCategoryChips();
-  $('accountSelect').value = e.accountId; $('toAccountSelect').value = ui.toAccountId;
 }
 
 // ============ 账单导入解析 ============
@@ -1087,7 +1153,22 @@ $('incomeCategoryChips').addEventListener('click', function(e){
   ui.incomeCatId = b.getAttribute('data-iid'); renderCategoryChips();
 });
 $('saveBtn').addEventListener('click', saveForm);
-$('accountSelect').addEventListener('change', function(){ ui.accountId = this.value; });
+$('accountPickerBtn').addEventListener('click', function(){ openAccountSheet('from'); });
+$('toAccountPickerBtn').addEventListener('click', function(){ openAccountSheet('to'); });
+$('accSheetMask').addEventListener('click', closeAccountSheet);
+$('accSheetList').addEventListener('click', function(e){
+  const b = e.target.closest('[data-acc-pick]'); if (!b) return;
+  const id = b.getAttribute('data-acc-pick');
+  if (sheetTarget === 'to') {
+    if (id === ui.accountId) { toast('转出和转入账户不能相同'); return; }
+    ui.toAccountId = id;
+  } else {
+    ui.accountId = id;
+  }
+  closeAccountSheet();
+  renderAccountButtons();
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('accSheet').classList.contains('hidden')) closeAccountSheet(); });
 $('cancelEditBtn').addEventListener('click', function(){ resetEditing(); switchView('add'); });
 $('deleteEntryBtn').addEventListener('click', function(){
   if (!ui.editingId) return;

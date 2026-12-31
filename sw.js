@@ -1,5 +1,5 @@
 /* 随手账本 Service Worker：离线缓存静态文件，账单 xlsx 解析库走运行时缓存 */
-const CACHE = 'pocket-ledger-v4';
+const CACHE = 'pocket-ledger-v5';
 const CORE = [
   './',
   './index.html',
