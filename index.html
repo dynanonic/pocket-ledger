@@ -81,9 +81,10 @@ main{max-width:560px;margin:0 auto;padding:2px 14px 20px}
 .tiny{font-size:11.5px}
 .hint{font-size:11.5px;color:var(--muted);line-height:1.5}
 .hint-match{color:var(--info-fg)}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:var(--glass-highlight);border-radius:15px;padding:3px;gap:2px;margin-bottom:14px}
-.seg button{padding:8px 0;border-radius:12px;font-size:13.5px;font-weight:700;color:var(--muted)}
-.seg button.active{background:var(--glass-bg-strong);color:var(--primary);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight)}
+.seg{position:relative;display:grid;grid-template-columns:repeat(4,1fr);background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:var(--glass-highlight);border-radius:15px;padding:3px;gap:2px;margin-bottom:14px}
+.seg button{position:relative;z-index:1;padding:8px 0;border-radius:12px;font-size:13.5px;font-weight:700;color:var(--muted);transition:color .2s ease}
+.seg button.active{color:var(--primary)}
+.seg-thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:12px;background:var(--card);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight);transition:transform .24s cubic-bezier(.4,0,.2,1),width .24s cubic-bezier(.4,0,.2,1);pointer-events:none;z-index:0}
 .amount-row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 2px 10px;margin-bottom:12px}
 .amount-row span{font-size:48px;font-weight:800;color:var(--primary);line-height:1;flex:none}
 .amount-row input{border:none;box-shadow:none!important;font-size:36px;font-weight:800;padding:0;letter-spacing:-.02em;background:transparent;flex:1;min-width:0;width:auto}
@@ -221,15 +222,22 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .settings-sec{margin-bottom:14px}
 .settings-nav{position:sticky;top:calc(63px + env(safe-area-inset-top,0px));z-index:15;display:flex;gap:4px;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);border-radius:16px;padding:4px;margin-bottom:12px;box-shadow:var(--glass-highlight),var(--shadow-pop);overflow-x:auto;scrollbar-width:none}
 .settings-nav::-webkit-scrollbar{display:none}
-.settings-nav button{flex:1 0 auto;white-space:nowrap;padding:8px;border-radius:12px;font-size:12.5px;font-weight:700;color:var(--muted)}
-.settings-nav button.active{background:var(--glass-bg-strong);color:var(--primary);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight)}
+.settings-nav .nav-thumb{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:12px;background:var(--card);box-shadow:0 2px 8px rgba(15,23,42,.10),var(--glass-highlight);transition:transform .24s cubic-bezier(.4,0,.2,1),width .24s cubic-bezier(.4,0,.2,1);pointer-events:none;z-index:0}
+.settings-nav button{position:relative;z-index:1;flex:1 0 auto;white-space:nowrap;padding:8px;border-radius:12px;font-size:12.5px;font-weight:700;color:var(--muted);transition:color .2s ease}
+.settings-nav button.active{color:var(--primary)}
+@keyframes settingsSlideR{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes settingsSlideL{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
 .settings-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
 .settings-row:last-child{border-bottom:none}
 .settings-row .del{color:var(--danger-fg);font-size:12px;padding:2px 6px}
 .settings-row .link{color:var(--primary);font-size:12px;padding:2px 4px;text-decoration:none}
 .cat-meta{min-width:0;flex:1;padding-right:8px}
 .cat-subs{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cat-actions{display:flex;align-items:center;gap:2px;flex:none}
+.cat-actions{display:flex;align-items:center;gap:4px;flex:none}
+.act-btn{width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0;flex:none;color:var(--primary);background:var(--ctrl-bg);border:1px solid var(--ctrl-border);box-shadow:var(--ctrl-shadow)}
+.act-btn svg{width:16px;height:16px;display:block}
+.act-btn.danger{color:var(--danger-fg);background:var(--danger-bg)}
+.act-btn:active{transform:scale(.94)}
 .add-row{display:flex;gap:8px;margin-top:10px}
 .add-row input{flex:1;padding:9px 11px}
 .add-row button{background:var(--btn-grad);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);border-radius:12px;padding:0 14px;font-weight:800;font-size:13px}
@@ -264,9 +272,10 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .cap-switch button.active{color:var(--primary-dark)}
 @keyframes budgetSlideR{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
 @keyframes budgetSlideL{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
-.trend-seg{display:flex;gap:3px;background:var(--surface-2);border-radius:10px;padding:2px}
-.trend-seg button{padding:3px 8px;border-radius:8px;font-size:11px;font-weight:700;color:var(--muted)}
-.trend-seg button.active{background:var(--card);color:var(--primary-dark);box-shadow:0 1px 4px rgba(15,23,42,.1)}
+.trend-seg{position:relative;display:flex;gap:3px;background:var(--surface-2);border-radius:10px;padding:2px}
+.trend-seg button{position:relative;z-index:1;padding:3px 8px;border-radius:8px;font-size:11px;font-weight:700;color:var(--muted);transition:color .2s ease}
+.trend-seg button.active{color:var(--primary-dark)}
+.trend-seg .seg-thumb{top:2px;bottom:2px;border-radius:8px;background:var(--card);box-shadow:0 1px 4px rgba(15,23,42,.12)}
 .trend-chart{display:flex;align-items:flex-end;gap:5px;height:124px;padding:4px 0 0}
 .trend-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;cursor:pointer}
 .trend-col .trend-bar{width:100%;max-width:24px;border-radius:7px 7px 3px 3px;background:var(--primary);opacity:.32;min-height:2px;transition:height .25s ease}
@@ -319,6 +328,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <div class="input-icon"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/></svg><span class="field-text" id="dateDisplay"></span><input type="date" id="dateInput" aria-label="日期"></div>
           <div class="input-icon"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="field-text" id="timeDisplay"></span><input type="time" id="timeInput" aria-label="时间"></div>
         </div>
+        <div id="typeFormBody">
         <div class="field">
           <button type="button" class="picker-btn" id="accountPickerBtn" aria-label="选择付款账户"></button>
         </div>
@@ -341,6 +351,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <div class="field">
           <div class="lbl" id="lblMerchant">商户 / 备注</div>
           <input id="merchantInput" type="text" placeholder="例如：美团 · 午饭" autocomplete="off">
+        </div>
         </div>
         <button class="primary" id="saveBtn">保存这一笔</button>
         <div class="editing-bar hidden" id="editingBar">正在编辑记录 <button class="link" id="cancelEditBtn">取消编辑</button><button class="link danger-link" id="deleteEntryBtn">删除这笔</button></div>
@@ -414,6 +425,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <button data-period="year">本年</button>
         <button data-period="custom">自定义</button>
       </div>
+      <div id="statsContent">
       <div class="grid2 hidden" id="customRange" style="margin-top:-6px">
         <label>开始日期<input type="date" id="customFrom"></label>
         <label>结束日期<input type="date" id="customTo"></label>
@@ -468,11 +480,13 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <div id="statsBalances"></div>
         <div class="hint" style="margin-top:8px">余额 = 期初余额 + 全部已确认流水（消费/存款扣减，收入增加，转账一减一增），与所选月份无关。</div>
       </div>
+      </div>
     </section>
 
     <!-- ============ 设置 ============ -->
     <section id="view-settings" class="view">
       <div class="settings-nav" id="settingsNav">
+        <span class="nav-thumb" id="settingsNavThumb" aria-hidden="true"></span>
         <button type="button" data-target="secAccounts" class="active">账户管理</button>
         <button type="button" data-target="secCategories">消费分类</button>
         <button type="button" data-target="secIncome">收入类型</button>
@@ -523,6 +537,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button type="button" data-rectype="expense" class="active">消费</button>
           <button type="button" data-rectype="transfer">转账</button>
         </div>
+        <div id="recFormBody">
         <div class="grid2">
           <label>名称<input id="recName" placeholder="如：房租" autocomplete="off"></label>
           <label>金额<input id="recAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
@@ -536,6 +551,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <label id="recToWrap" class="hidden">转入账户<select id="recToAcc"></select></label>
         <div class="btn-row">
           <button class="primary small" id="addRecurringBtn">添加定期账单</button>
+        </div>
         </div>
         <div class="hint" style="margin-top:10px">每月到号后自动在「核对」生成一条待确认，确认后才计入消费 / 执行转账；添加当月若已过日期，从下个月开始生成。定期转账不计入消费，只影响两个账户的余额。</div>
       </div>
@@ -746,11 +762,83 @@ function switchView(v){
   renderAll();
   if (v === 'settings') showSettingsPage(ui.settingsTab || 'secAccounts');
 }
-function showSettingsPage(id){
-  ui.settingsTab = id;
-  document.querySelectorAll('#view-settings .settings-page').forEach(function(sec){ sec.classList.toggle('hidden', sec.id !== id); });
-  document.querySelectorAll('#settingsNav button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-target')===id); });
+function settingsTabLeft(nav, btn){
+  const navRect = nav.getBoundingClientRect(), r = btn.getBoundingClientRect();
+  return r.left - navRect.left - nav.clientLeft + nav.scrollLeft;
 }
+function positionSettingsThumb(animate){
+  const nav = $('settingsNav'), thumb = $('settingsNavThumb');
+  const btn = nav.querySelector('button[data-target].active');
+  if (!btn || !thumb) return;
+  const left = settingsTabLeft(nav, btn);
+  const w = btn.getBoundingClientRect().width;
+  if (!animate) thumb.style.transition = 'none';
+  thumb.style.width = w + 'px';
+  thumb.style.transform = 'translateX(' + left + 'px)';
+  if (!animate) { void thumb.offsetWidth; thumb.style.transition = ''; }
+}
+// ============ 分段开关滑块 & 面板过渡 ============
+function ensureSegThumb(container){
+  if (!container) return null;
+  for (let i=0;i<container.children.length;i++){ if (container.children[i].classList.contains('seg-thumb')) return container.children[i]; }
+  const thumb = document.createElement('span');
+  thumb.className = 'seg-thumb';
+  thumb.setAttribute('aria-hidden', 'true');
+  container.insertBefore(thumb, container.firstChild);
+  return thumb;
+}
+function moveSegThumb(container, animate){
+  const thumb = ensureSegThumb(container); if (!thumb) return;
+  const btn = container.querySelector('button.active');
+  if (!btn) { thumb.style.width = '0px'; return; }
+  const cRect = container.getBoundingClientRect(), r = btn.getBoundingClientRect();
+  const left = r.left - cRect.left - container.clientLeft + container.scrollLeft;
+  if (!animate) thumb.style.transition = 'none';
+  thumb.style.width = r.width + 'px';
+  thumb.style.transform = 'translateX(' + left + 'px)';
+  if (!animate) { void thumb.offsetWidth; thumb.style.transition = ''; }
+}
+function syncSegThumbs(){
+  ['typeSeg','periodSeg','trendSeg','recTypeSeg'].forEach(function(id){ moveSegThumb($(id), false); });
+}
+function animatePanel(el, dir){
+  if (!el) return;
+  el.style.animation = 'none'; void el.offsetWidth;
+  el.style.animation = (dir === 'right' ? 'settingsSlideR' : 'settingsSlideL') + ' .22s ease both';
+}
+window.addEventListener('resize', function(){ syncSegThumbs(); });
+
+let settingsThumbReady = false;
+function showSettingsPage(id){
+  const nav = $('settingsNav');
+  const btns = Array.prototype.slice.call(nav.querySelectorAll('button[data-target]'));
+  const prevIdx = btns.findIndex(function(b){ return b.getAttribute('data-target') === ui.settingsTab; });
+  const nextIdx = btns.findIndex(function(b){ return b.getAttribute('data-target') === id; });
+  const animate = settingsThumbReady && nextIdx >= 0 && nextIdx !== prevIdx;
+  ui.settingsTab = id;
+  btns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-target') === id); });
+  let target = null;
+  document.querySelectorAll('#view-settings .settings-page').forEach(function(sec){
+    const on = sec.id === id;
+    sec.classList.toggle('hidden', !on);
+    if (on) target = sec;
+  });
+  positionSettingsThumb(animate);
+  moveSegThumb($('recTypeSeg'), false);
+  const btn = btns[nextIdx];
+  if (btn) {
+    const left = settingsTabLeft(nav, btn), w = btn.getBoundingClientRect().width, cw = nav.clientWidth;
+    if (left < nav.scrollLeft || left + w > nav.scrollLeft + cw) {
+      nav.scrollTo({ left: Math.max(0, left - (cw - w)/2), behavior: animate ? 'smooth' : 'auto' });
+    }
+  }
+  if (animate && target) {
+    target.style.animation = 'none'; void target.offsetWidth;
+    target.style.animation = (nextIdx > prevIdx ? 'settingsSlideR' : 'settingsSlideL') + ' .22s ease both';
+  }
+  settingsThumbReady = true;
+}
+window.addEventListener('resize', function(){ if (ui.view === 'settings') positionSettingsThumb(false); });
 
 // ============ 账户/分类加载 ============
 function fillAccountSelect(sel, selected){
@@ -1455,11 +1543,18 @@ function barHtml(name, amt, total, color){
   return '<div class="bar-row"><div class="bar-name" title="'+esc(name)+'">'+esc(name)+'</div><div class="bar-track"><div class="bar-fill" style="width:'+w.toFixed(1)+'%;background:'+esc(color)+'"></div></div><div class="bar-val">¥'+money(amt)+'</div></div>';
 }
 
+const ACT_ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const ACT_ICON_BAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9 8.5l3 3.5 3-3.5"/><path d="M12 12v4.5"/><path d="M9.2 13.2h5.6"/><path d="M9.2 15.2h5.6"/></svg>';
+const ACT_ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.9 11.2A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10 11v5M14 11v5"/></svg>';
 function renderSettings(){
   const counts = recentCategoryCounts();
   $('settingsAccounts').innerHTML = state.accounts.map(function(a){
     const bal = accountBalance(a.id);
-    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(a.name)+'</div><div class="cat-subs'+(bal<0?' bal-neg':'')+'">余额 ¥'+money(bal)+'</div></div><div class="cat-actions"><button class="link" data-rename-acc="'+esc(a.id)+'">改名</button><button class="link" data-set-bal="'+esc(a.id)+'">余额</button><button class="del" data-del-acc="'+esc(a.id)+'">删除</button></div></div>';
+    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(a.name)+'</div><div class="cat-subs'+(bal<0?' bal-neg':'')+'">余额 ¥'+money(bal)+'</div></div><div class="cat-actions">' +
+      '<button type="button" class="act-btn" data-rename-acc="'+esc(a.id)+'" title="改名" aria-label="改名">'+ACT_ICON_EDIT+'</button>' +
+      '<button type="button" class="act-btn" data-set-bal="'+esc(a.id)+'" title="余额" aria-label="设置余额">'+ACT_ICON_BAL+'</button>' +
+      '<button type="button" class="act-btn danger" data-del-acc="'+esc(a.id)+'" title="删除" aria-label="删除">'+ACT_ICON_DEL+'</button>' +
+      '</div></div>';
   }).join('');
   $('settingsCategories').innerHTML = sortCatsByUse(state.categories, counts).map(function(c){
     const subs = Array.isArray(c.subs) ? c.subs : [];
@@ -1551,6 +1646,7 @@ function renderAll(){
   renderAddSelects(); renderCategoryChips(); renderTypeFields();
   renderMonths(); renderRecent(); renderRecon(); renderList(); renderStats(); renderSettings();
   updatePendingBadge();
+  syncSegThumbs();
 }
 
 // ============ 编辑记录 ============
@@ -1802,7 +1898,12 @@ function stamp(){ return todayStr().replace(/-/g,''); }
 // ============ 事件绑定 ============
 $('typeSeg').addEventListener('click', function(e){
   const b = e.target.closest('button[data-type]'); if (!b) return;
-  ui.type = b.getAttribute('data-type'); renderTypeFields();
+  const prev = ui.type, next = b.getAttribute('data-type');
+  if (prev === next) return;
+  const order = ['expense','income','transfer','deposit'];
+  ui.type = next; renderTypeFields();
+  moveSegThumb($('typeSeg'), true);
+  animatePanel($('typeFormBody'), order.indexOf(next) >= order.indexOf(prev) ? 'right' : 'left');
 });
 $('categoryChips').addEventListener('click', function(e){
   const b = e.target.closest('[data-cid]'); if (!b) return;
@@ -1897,10 +1998,27 @@ document.querySelectorAll('.month-bar:not(#statsDateBar)').forEach(function(bar)
 $('statsDateBar').addEventListener('click', function(e){ const b=e.target.closest('[data-dstep]'); if(!b) return; ui.statsDate = shiftDate(ui.statsDate || todayStr(), Number(b.getAttribute('data-dstep'))); renderStats(); });
 $('statsDate').addEventListener('change', function(e){ if(e.target.value){ ui.statsDate = e.target.value; renderStats(); } });
 function setMonth(m){ ui.month = m; renderAll(); }
-$('periodSeg').addEventListener('click', function(e){ const b=e.target.closest('button[data-period]'); if(!b) return; ui.period=b.getAttribute('data-period'); renderStats(); });
+$('periodSeg').addEventListener('click', function(e){
+  const b=e.target.closest('button[data-period]'); if(!b) return;
+  const prev = ui.period, next = b.getAttribute('data-period');
+  if (prev === next) return;
+  const order = ['day','week','month','year','custom'];
+  ui.period = next; renderStats();
+  moveSegThumb($('periodSeg'), true);
+  animatePanel($('statsContent'), order.indexOf(next) >= order.indexOf(prev) ? 'right' : 'left');
+});
 $('customFrom').addEventListener('change', function(e){ if(e.target.value){ ui.customFrom = e.target.value; renderStats(); } });
 $('customTo').addEventListener('change', function(e){ if(e.target.value){ ui.customTo = e.target.value; renderStats(); } });
-$('trendSeg').addEventListener('click', function(e){ const b=e.target.closest('[data-tm]'); if(!b) return; ui.trendMonths = Number(b.getAttribute('data-tm'))===12 ? 12 : 6; renderStats(); });
+$('trendSeg').addEventListener('click', function(e){
+  const b=e.target.closest('[data-tm]'); if(!b) return;
+  const prev = ui.trendMonths, next = Number(b.getAttribute('data-tm'))===12 ? 12 : 6;
+  if (prev === next) return;
+  ui.trendMonths = next; renderStats();
+  moveSegThumb($('trendSeg'), true);
+  const dir = next > prev ? 'right' : 'left';
+  animatePanel($('trendChart'), dir);
+  animatePanel($('trendNotes'), dir);
+});
 $('trendChart').addEventListener('click', function(e){ const col=e.target.closest('[data-trend-month]'); if(!col) return; ui.statsDate = col.getAttribute('data-trend-month')+'-01'; renderStats(); });
 $('statsHeat').addEventListener('click', function(e){ const c=e.target.closest('[data-heat-date]'); if(!c) return; toast(c.getAttribute('data-heat-date')+' 消费 ¥'+money(Number(c.getAttribute('data-heat-amt'))||0)); });
 $('fileInput').addEventListener('change', function(e){ handleFiles(e.target.files); });
@@ -2013,8 +2131,12 @@ $('settingsRecurring').addEventListener('click', function(e){
 });
 $('recTypeSeg').addEventListener('click', function(e){
   const b = e.target.closest('[data-rectype]'); if (!b) return;
-  ui.recType = b.getAttribute('data-rectype') === 'transfer' ? 'transfer' : 'expense';
+  const next = b.getAttribute('data-rectype') === 'transfer' ? 'transfer' : 'expense';
+  if (ui.recType === next) return;
+  ui.recType = next;
   renderRecurringSettings();
+  moveSegThumb($('recTypeSeg'), true);
+  animatePanel($('recFormBody'), next === 'transfer' ? 'right' : 'left');
 });
 $('addRecurringBtn').addEventListener('click', function(){
   const isT = ui.recType === 'transfer';
