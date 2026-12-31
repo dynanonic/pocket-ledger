@@ -216,6 +216,10 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .sheet-row-bal{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
 .sheet-row.selected .sheet-row-bal{color:var(--primary-dark)}
 .sheet-row .bal-neg{color:var(--red)}
+.sheet-row .bal-unset{color:var(--warn)}
+.sheet-row-right{display:flex;align-items:baseline;gap:8px;flex:none}
+.sheet-row-avail{font-size:11px;color:var(--muted);white-space:nowrap}
+.sheet-row.selected .sheet-row-avail{color:var(--primary-dark)}
 .filter-card{padding:12px}
 .filter-card .filter-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .filter-card .filter-row select{flex:1}
@@ -240,6 +244,26 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .act-btn:active{transform:scale(.94)}
 .add-row{display:flex;gap:8px;margin-top:10px}
 .add-row input{flex:1;padding:9px 11px}
+.add-row select{flex:none;width:auto;padding:9px 27px 9px 9px;font-size:13px}
+.acc-group{margin-top:10px}
+.acc-group-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--muted);padding:4px 2px}
+.acc-group-count{font-size:11px;font-weight:600;color:var(--muted)}
+.acc-group-body{display:flex;flex-direction:column;gap:6px;border-radius:14px;padding:4px;border:1.5px dashed transparent;transition:border-color .15s,background .15s}
+.acc-drop-over .acc-group-body{border-color:var(--primary);background:var(--primary-soft)}
+.acc-drop-hint{border:1.5px dashed var(--line);border-radius:12px;padding:8px;text-align:center;font-size:11.5px;color:var(--muted)}
+.acc-card{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:12px;background:var(--ctrl-bg);border:1px solid var(--ctrl-border);box-shadow:var(--ctrl-shadow);font-size:13px;white-space:nowrap}
+.acc-card.acc-dragging{opacity:.35}
+.acc-drag-ghost{position:fixed;z-index:90;margin:0;pointer-events:none;will-change:transform;box-shadow:0 10px 24px rgba(0,0,0,.2)}
+.acc-drag-handle{flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:26px;color:var(--muted);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.acc-drag-handle svg{width:14px;height:14px;display:block}
+.acc-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.acc-bal{flex:none;font-weight:700;font-variant-numeric:tabular-nums;font-size:12.5px}
+.acc-bal.bal-unset{color:var(--warn)}
+.acc-avail{flex:none;font-size:11px;color:var(--muted)}
+.acc-acts{flex:none;display:flex;align-items:center;gap:3px}
+.acc-acts .act-btn{width:26px;height:26px;border-radius:9px}
+.acc-acts .act-btn svg{width:14px;height:14px}
+.acc-drag-live{-webkit-user-select:none;user-select:none}
 .add-row button{background:var(--btn-grad);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);border-radius:12px;padding:0 14px;font-weight:800;font-size:13px}
 .tabbar{position:fixed;left:12px;right:12px;bottom:calc(10px + var(--safe-bottom));z-index:30;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);border-radius:24px;display:grid;grid-template-columns:repeat(5,1fr);padding:6px;box-shadow:var(--glass-highlight),var(--shadow-pop)}
 .tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;font-size:10.5px;color:var(--muted);font-weight:700;border-radius:16px}
@@ -340,13 +364,13 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <div class="lbl">消费分类</div>
           <div class="chips" id="categoryChips"></div>
         </div>
-        <div class="field hidden sub-field" id="fieldSubCategory">
-          <div class="lbl">二级分类 <span class="hint" id="subCategoryHint"></span></div>
-          <div class="chips sub-chips" id="subCategoryChips"></div>
-        </div>
         <div class="field hidden" id="fieldIncomeCategory">
           <div class="lbl">收入类型</div>
           <div class="chips" id="incomeCategoryChips"></div>
+        </div>
+        <div class="field hidden sub-field" id="fieldSubCategory">
+          <div class="lbl">二级分类 <span class="hint" id="subCategoryHint"></span></div>
+          <div class="chips sub-chips" id="subCategoryChips"></div>
         </div>
         <div class="field">
           <div class="lbl" id="lblMerchant">商户 / 备注</div>
@@ -499,6 +523,14 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <div id="settingsAccounts"></div>
         <div class="add-row">
           <input id="newAccountName" placeholder="新账户名称，如：招商银行" autocomplete="off">
+          <select id="newAccountKind" aria-label="账户类型">
+            <option value="cash">现金账户</option>
+            <option value="bank">银行储蓄</option>
+            <option value="wallet">电子钱包</option>
+            <option value="credit">信用账户</option>
+            <option value="stored">储值账户</option>
+            <option value="other" selected>其他</option>
+          </select>
           <button id="addAccountBtn">添加</button>
         </div>
       </div>
@@ -511,7 +543,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         </div>
       </div>
       <div class="card settings-sec settings-page hidden" id="secIncome">
-        <div class="card-head"><b>收入类型</b></div>
+        <div class="card-head"><b>收入类型</b><span class="muted tiny">可增删、设置二级分类</span></div>
         <div id="settingsIncomeCats"></div>
         <div class="add-row">
           <input id="newIncomeCatName" placeholder="新收入类型，如：奖金" autocomplete="off">
@@ -591,44 +623,42 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
+const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
+const ACCOUNT_KIND_LABEL = {};
+ACCOUNT_KINDS.forEach(function(k){ ACCOUNT_KIND_LABEL[k[0]] = k[1]; });
 
 function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 const DEFAULT_SUBS = {
-  c_food:['早餐','午餐','晚餐','外卖','零食饮料','聚餐'],
-  c_traffic:['地铁公交','打车','高铁机票','停车过路','共享单车'],
-  c_fuel:['加油','充电','洗车保养'],
-  c_grocery:['生鲜','日用百货','清洁纸品','便利店'],
-  c_shop:['淘宝','京东','拼多多','抖音电商','其他网购'],
-  c_phone:['话费','宽带','流量'],
-  c_medical:['门诊买药','体检','牙科','住院'],
-  c_insurance:['车险','医疗险','寿险','其他保险'],
-  c_home:['房租','水电燃气','物业','家具家电','维修'],
-  c_fun:['电影演出','会员订阅','游戏','运动健身','旅游'],
-  c_clothes:['衣服鞋帽','护肤化妆','理发美容','配饰'],
-  c_car:['月供','保险','保养维修','其他车贷'],
-  c_gold:['黄金饰品','金条','工费','其他金饰'],
-  c_other:['教育学习','人情往来','宠物','杂项']
+  c_food:['早餐','午餐','晚餐','夜宵','零食','饮料水果','买菜原料','油盐酱醋'],
+  c_traffic:['滴滴','公交','火车','自行车','电动车','地铁','飞机'],
+  c_dear:['下馆子','礼物','红包','娱乐','奶茶','买菜','外卖','零食'],
+  c_travel:['饮食','交通','住宿','其他','门票'],
+  c_pet:['猫粮','猫砂','其他'],
+  c_shop:['衣物','个人护理','s','眼镜','手工','家具','盆栽'],
+  c_family:['礼物','红包','购物'],
+  c_digital:['app','pc','camera','电子产品'],
+  c_home:['电器','家具','装饰','厨具','日常'],
+  c_virtual:['手机话费','宽带','apple','app','游戏','Ai'],
+  c_eat:['水果','零食','夜宵','饮料','请客'],
+  c_care:['洗浴','理发','买药'],
+  c_fun:['斗地主','qq','打麻将','红包'],
+  c_backfill:[],
+  c_marriage:[],
+  c_adjust:[],
+  c_car:['高速费','加油','充电','车','保险','停车费','小配件']
+};
+const DEFAULT_INCOME_SUBS = {
+  i_bonus:['年终','绩效','提成','补助','奖学金','加班费','过节费'],
+  i_salary:['工资','年终奖'],
+  i_red:['红包','返现','斗地主'],
+  i_adjust:[]
 };
 function defaultState(){
-  const cats = [
-    ['c_food','餐饮'],['c_traffic','交通出行'],['c_fuel','加油充电'],['c_grocery','超市日用'],
-    ['c_shop','网购'],['c_phone','通讯'],['c_medical','医疗'],['c_insurance','保险'],
-    ['c_home','居家'],['c_fun','娱乐'],['c_clothes','服饰美容'],['c_car','车贷'],['c_gold','金饰'],['c_other','其他消费']
-  ].map(function(x,i){ return {id:x[0], name:x[1], color:PALETTE[i % PALETTE.length], subs:(DEFAULT_SUBS[x[0]]||[]).slice()}; });
-  const inc = [['i_salary','工资'],['i_bonus','奖金'],['i_interest','利息'],['i_red','红包'],['i_reimb','报销'],['i_other','其他收入']]
-    .map(function(x,i){ return {id:x[0], name:x[1], color:PALETTE[(i+3) % PALETTE.length]}; });
-  const accounts = [
-    ['wx_change','微信零钱','wallet'],['wx_qt','微信零钱通','wallet'],
-    ['ali_yb','支付宝余额宝','wallet'],['ali_bal','支付宝余额','wallet'],
-    ['ceb','光大银行(4374)','bank'],['jt','交通银行信用卡','credit'],
-    ['abc','农业银行','bank'],['icbc','工商银行','bank'],['boc','中国银行','bank'],
-    ['ecny','数字人民币','wallet'],['cash','现金','cash']
-  ].map(function(x){ return {id:x[0], name:x[1], kind:x[2], openingBalance:0}; });
   return {
-    version:1, accounts:accounts, categories:cats, incomeCategories:inc,
+    version:1, accounts:[], categories:[], incomeCategories:[],
     rules:{}, entries:[], pending:[],
     budgets:{ monthly:{ total:0, byCategory:{} }, yearly:{ total:0, byCategory:{} } }, recurrings:[],
-    settings:{lastAccount:'wx_change', lastCategory:'c_food', lastIncomeCat:'i_other', lastSubs:{}}
+    settings:{lastAccount:'', lastCategory:'', lastIncomeCat:'', lastSubs:{}}
   };
 }
 function normalizeBudgetScope(b){
@@ -648,7 +678,11 @@ function normalizeState(s){
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
   s.accounts = Array.isArray(s.accounts) && s.accounts.length ? s.accounts : d.accounts;
-  s.accounts.forEach(function(a){ a.openingBalance = Number(a.openingBalance) || 0; });
+  s.accounts.forEach(function(a){
+    a.openingBalance = Number(a.openingBalance) || 0;
+    if (!ACCOUNT_KIND_LABEL[a.kind]) a.kind = 'other';
+    a.creditLimit = Math.max(0, Number(a.creditLimit) || 0);
+  });
   s.categories = Array.isArray(s.categories) && s.categories.length ? s.categories : d.categories;
   s.categories.forEach(function(c){
     if (Array.isArray(c.subs)) {
@@ -659,6 +693,14 @@ function normalizeState(s){
     }
   });
   s.incomeCategories = Array.isArray(s.incomeCategories) && s.incomeCategories.length ? s.incomeCategories : d.incomeCategories;
+  s.incomeCategories.forEach(function(c){
+    if (Array.isArray(c.subs)) {
+      const seen = {};
+      c.subs = c.subs.map(function(x){ return String(x||'').trim(); }).filter(function(x){ if(!x || seen[x]) return false; seen[x]=true; return true; });
+    } else {
+      c.subs = (DEFAULT_INCOME_SUBS[c.id]||[]).slice();
+    }
+  });
   s.rules = s.rules || {};
   s.pending = s.pending || [];
   s.entries = Array.isArray(s.entries) ? s.entries : [];
@@ -686,20 +728,21 @@ function loadState(){
 let state = loadState();
 let ui = {
   view: 'add', month: monthOf(new Date()), type: 'expense',
-  accountId: state.settings.lastAccount || 'wx_change',
-  toAccountId: 'wx_qt',
-  categoryId: state.settings.lastCategory || 'c_food',
-  incomeCatId: state.settings.lastIncomeCat || 'i_other',
-  subCategory: '', editingId: null, period: 'month',
+  accountId: state.settings.lastAccount || '',
+  toAccountId: '',
+  categoryId: state.settings.lastCategory || '',
+  incomeCatId: state.settings.lastIncomeCat || '',
+  subCategory: '', incomeSub: '', editingId: null, period: 'month',
   listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts', statsDate: todayStr(),
   customFrom: monthOf(new Date())+'-01', customTo: todayStr(), trendMonths: 6, recType: 'expense', budgetScope: 'monthly'
 };
-function defaultSub(catId){
-  const c = category(catId,'expense');
+function defaultSub(catId, type){
+  const c = category(catId, type || 'expense');
   const saved = (state.settings.lastSubs || {})[catId] || '';
   return c && c.subs && c.subs.indexOf(saved) >= 0 ? saved : '';
 }
 ui.subCategory = defaultSub(ui.categoryId);
+ui.incomeSub = defaultSub(ui.incomeCatId, 'income');
 function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -732,6 +775,15 @@ function accountBalance(id){
   return Math.round(((Number(a.openingBalance)||0) + accountFlow(id))*100)/100;
 }
 function accountLabel(a){ return a.name + ' (¥' + money(accountBalance(a.id)) + ')'; }
+function accountKind(a){ return a && ACCOUNT_KIND_LABEL[a.kind] ? a.kind : 'other'; }
+function creditUsed(a){ return Math.max(0, -accountBalance(a.id)); }
+function creditAvail(a){ return Math.round(((Number(a.creditLimit)||0) - creditUsed(a))*100)/100; }
+function creditOverLimit(id){
+  const a = state.accounts.filter(function(x){ return x.id===id; })[0];
+  if (!a || accountKind(a) !== 'credit' || !(Number(a.creditLimit) > 0)) return '';
+  const over = Math.round((-accountBalance(id) - Number(a.creditLimit))*100)/100;
+  return over > 0.004 ? a.name+' 超出可用额度 ¥'+money(over) : '';
+}
 function category(id, type){ const list = type==='income'?state.incomeCategories:state.categories; const c=list.filter(function(x){return x.id===id;})[0]; return c||null; }
 function recentCategoryCounts(){
   const d = new Date(); d.setDate(d.getDate()-29);
@@ -883,14 +935,15 @@ function closeAccountSheet(){
 }
 function renderAccountSheet(){
   const cur = sheetTarget==='to' ? ui.toAccountId : ui.accountId;
-  const groups = [{k:'wallet',label:'钱包'},{k:'bank',label:'银行卡'},{k:'credit',label:'信用卡'},{k:'cash',label:'现金'},{k:'other',label:'其他'}];
   let html = '';
-  groups.forEach(function(g){
-    const list = state.accounts.filter(function(a){ return (a.kind||'other')===g.k; });
+  ACCOUNT_KINDS.forEach(function(g){
+    const list = state.accounts.filter(function(a){ return accountKind(a)===g[0]; });
     if (!list.length) return;
-    html += '<div class="sheet-group">'+g.label+'</div>' + list.map(function(a){
+    html += '<div class="sheet-group">'+esc(g[1])+'</div>' + list.map(function(a){
       const bal = accountBalance(a.id);
-      return '<button type="button" class="sheet-row'+(a.id===cur?' selected':'')+'" data-acc-pick="'+esc(a.id)+'"><span class="sheet-row-name">'+esc(a.name)+'</span><span class="sheet-row-bal'+(bal<0?' bal-neg':'')+'">¥'+money(bal)+'</span></button>';
+      const avail = (accountKind(a)==='credit' && Number(a.creditLimit)>0) ? '<span class="sheet-row-avail'+(creditAvail(a)<0?' bal-neg':'')+'">可用 ¥'+money(creditAvail(a))+'</span>' : '';
+      const balCls = (accountKind(a)==='credit' && !(Number(a.creditLimit)>0)) ? ' bal-unset' : (bal<0 ? ' bal-neg' : '');
+      return '<button type="button" class="sheet-row'+(a.id===cur?' selected':'')+'" data-acc-pick="'+esc(a.id)+'"><span class="sheet-row-name">'+esc(a.name)+'</span><span class="sheet-row-right">'+avail+'<span class="sheet-row-bal'+balCls+'">¥'+money(bal)+'</span></span></button>';
     }).join('');
   });
   $('accSheetList').innerHTML = html;
@@ -919,32 +972,34 @@ function renderCategoryChips(){
   const cats = sortCatsByUse(state.categories, counts);
   const incs = sortCatsByUse(state.incomeCategories, counts);
   const box = $('categoryChips');
-  box.innerHTML = cats.map(function(c){
+  box.innerHTML = cats.length ? cats.map(function(c){
     const active = ui.categoryId===c.id;
     const color = c.color||'#94a3b8';
     return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-cid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
-  }).join('');
+  }).join('') : '<div class="empty">还没有分类，去「设置 → 消费分类」添加，或导入 JSON 备份</div>';
   const ib = $('incomeCategoryChips');
-  ib.innerHTML = incs.map(function(c){
+  ib.innerHTML = incs.length ? incs.map(function(c){
     const active = ui.incomeCatId===c.id;
     const color = c.color||'#94a3b8';
     return '<button type="button" class="chip cat-chip'+(active?' active':'')+'" data-iid="'+esc(c.id)+'" style="'+catChipStyle(color, active)+'">'+esc(c.name)+'</button>';
-  }).join('');
+  }).join('') : '<div class="empty">还没有收入分类，去「设置 → 收入类型」添加</div>';
   renderSubChips();
   requestAnimationFrame(function(){ revealActiveChip(box); revealActiveChip(ib); });
 }
 function renderSubChips(){
   const field = $('fieldSubCategory'), box = $('subCategoryChips');
-  const c = category(ui.categoryId, 'expense');
+  const isInc = ui.type === 'income';
+  const c = (ui.type === 'expense' || isInc) ? category(isInc ? ui.incomeCatId : ui.categoryId, ui.type) : null;
   const subs = c && Array.isArray(c.subs) ? c.subs : [];
-  if (ui.type !== 'expense' || !subs.length) {
+  if (!subs.length) {
     field.classList.add('hidden'); box.innerHTML=''; return;
   }
-  if (ui.subCategory && subs.indexOf(ui.subCategory) < 0) ui.subCategory = '';
+  const subKey = isInc ? 'incomeSub' : 'subCategory';
+  if (ui[subKey] && subs.indexOf(ui[subKey]) < 0) ui[subKey] = '';
   field.classList.remove('hidden');
   $('subCategoryHint').textContent = '（可选 · '+c.name+'）';
-  box.innerHTML = '<button type="button" class="chip'+(ui.subCategory===''?' active':'')+'" data-sub="">不细分</button>' + subs.map(function(s){
-    return '<button type="button" class="chip'+(ui.subCategory===s?' active':'')+'" data-sub="'+esc(s)+'">'+esc(s)+'</button>';
+  box.innerHTML = '<button type="button" class="chip'+(ui[subKey]===''?' active':'')+'" data-sub="">不细分</button>' + subs.map(function(s){
+    return '<button type="button" class="chip'+(ui[subKey]===s?' active':'')+'" data-sub="'+esc(s)+'">'+esc(s)+'</button>';
   }).join('');
   requestAnimationFrame(function(){ revealActiveChip(box); });
 }
@@ -953,11 +1008,11 @@ function renderTypeFields(){
   $('typeSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-type')===t); });
   $('fieldTo').classList.toggle('hidden', t !== 'transfer');
   $('fieldCategory').classList.toggle('hidden', t !== 'expense');
-  $('fieldSubCategory').classList.toggle('hidden', t !== 'expense' || !(category(ui.categoryId,'expense')||{subs:[]}).subs.length);
   $('fieldIncomeCategory').classList.toggle('hidden', t !== 'income');
   $('accountPickerBtn').setAttribute('aria-label', '选择'+(t==='expense' ? '付款账户' : (t==='income' ? '收款账户' : '转出账户')));
   $('lblMerchant').textContent = t==='expense' ? '商户 / 备注' : (t==='income' ? '来源 / 备注' : (t==='transfer' ? '备注（如：还信用卡 / 转零钱通）' : '存款去向'));
   $('merchantInput').placeholder = t==='expense' ? '例如：美团 · 午饭' : (t==='income' ? '例如：工资 / 利息' : (t==='transfer' ? '例如：光大→零钱通' : '例如：每月存款'));
+  renderSubChips();
 }
 
 // ============ 金额算式 ============
@@ -1098,6 +1153,10 @@ function saveForm(){
   const time = $('timeInput').value || timeStr();
   const accountId = ui.accountId;
   const merchant = $('merchantInput').value.trim();
+  if (!accountId) { toast(state.accounts.length ? '请先选择账户' : '请先在「设置」里添加账户'); return; }
+  if (ui.type === 'expense' && !category(ui.categoryId, 'expense')) { toast(state.categories.length ? '请先选择消费分类' : '请先在「设置」里添加消费分类'); return; }
+  if (ui.type === 'income' && !category(ui.incomeCatId, 'income')) { toast(state.incomeCategories.length ? '请先选择收入类型' : '请先在「设置」里添加收入类型'); return; }
+  if (ui.type === 'transfer' && !ui.toAccountId) { toast('请选择转入账户'); return; }
   let entry;
   if (ui.editingId) {
     entry = state.entries.filter(function(e){return e.id===ui.editingId;})[0];
@@ -1112,7 +1171,11 @@ function saveForm(){
     state.settings.lastCategory = ui.categoryId;
     if (entry.subCategory) state.settings.lastSubs[ui.categoryId] = entry.subCategory;
   }
-  else if (ui.type === 'income') { entry.categoryId = ui.incomeCatId; entry.subCategory = null; entry.toAccountId = null; state.settings.lastIncomeCat = ui.incomeCatId; }
+  else if (ui.type === 'income') {
+    entry.categoryId = ui.incomeCatId; entry.subCategory = ui.incomeSub || ''; entry.toAccountId = null;
+    state.settings.lastIncomeCat = ui.incomeCatId;
+    if (entry.subCategory) state.settings.lastSubs[ui.incomeCatId] = entry.subCategory;
+  }
   else if (ui.type === 'transfer') {
     entry.toAccountId = ui.toAccountId;
     if (entry.accountId === entry.toAccountId) { toast('转出和转入账户不能相同'); return; }
@@ -1123,6 +1186,7 @@ function saveForm(){
   if (!ui.editingId) state.entries.push(entry);
   saveState(); resetEditing();
   const warns = entry.type==='expense' ? budgetWarnings(entry.date.slice(0,7), entry.categoryId) : [];
+  if (entry.type==='expense' || entry.type==='transfer' || entry.type==='deposit') { const ow = creditOverLimit(entry.accountId); if (ow) warns.push(ow); }
   $('amountInput').value=''; $('merchantInput').value='';
   updateAmountPreview();
   if (ui.type==='expense') renderCategoryChips();
@@ -1182,7 +1246,7 @@ function renderRecent(){
 function rowRecent(e){
   const c = category(e.categoryId, e.type); let sub=''; let amtCls='';
   if (e.type==='expense'){ sub = (c?c.name:'未分类') + (e.subCategory?' · '+e.subCategory:'') + (e.merchant?' · '+e.merchant:''); amtCls='amt-exp'; return rowHtml('−', '¥'+money(e.amount), '-', amtCls, sub, e.date+' '+e.time, e.id); }
-  if (e.type==='income'){ sub = (c?c.name:'收入') + (e.merchant?' · '+e.merchant:''); amtCls='amt-inc'; return rowHtml('+', '¥'+money(e.amount), '+', amtCls, sub, e.date+' '+e.time, e.id); }
+  if (e.type==='income'){ sub = (c?c.name:'收入') + (e.subCategory?' · '+e.subCategory:'') + (e.merchant?' · '+e.merchant:''); amtCls='amt-inc'; return rowHtml('+', '¥'+money(e.amount), '+', amtCls, sub, e.date+' '+e.time, e.id); }
   if (e.type==='transfer'){ sub = accountName(e.accountId)+' → '+accountName(e.toAccountId)+(e.merchant?' · '+e.merchant:''); return rowHtml('⇄', '¥'+money(e.amount), '⇄', 'amt-transfer', sub, e.date+' '+e.time, e.id); }
   sub = '存款 · '+accountName(e.accountId)+(e.merchant?' · '+e.merchant:''); return rowHtml('存', '¥'+money(e.amount), '存', 'amt-deposit', sub, e.date+' '+e.time, e.id);
 }
@@ -1280,7 +1344,7 @@ function renderList(){
     let ico='−', icoCls='amt-exp', title='', sub='', amt='';
     const c = category(e.categoryId, e.type);
     if (e.type==='expense'){ ico='支'; title=(c?c.name:'未分类')+(e.subCategory?' · '+e.subCategory:'')+(e.merchant?' · '+e.merchant:''); sub=accountName(e.accountId)+(e.source==='import'?' · 账单导入':(e.source==='recurring'?' · 定期账单':''))+' '+e.time; amt='−¥'+money(e.amount); icoCls='amt-exp'; }
-    else if (e.type==='income'){ ico='收'; title=(c?c.name:'收入')+(e.merchant?' · '+e.merchant:''); sub=accountName(e.accountId)+' '+e.time; amt='+¥'+money(e.amount); icoCls='amt-inc'; }
+    else if (e.type==='income'){ ico='收'; title=(c?c.name:'收入')+(e.subCategory?' · '+e.subCategory:'')+(e.merchant?' · '+e.merchant:''); sub=accountName(e.accountId)+' '+e.time; amt='+¥'+money(e.amount); icoCls='amt-inc'; }
     else if (e.type==='transfer'){ ico='转'; title='转账 · '+accountName(e.accountId)+' → '+accountName(e.toAccountId)+(e.merchant?' · '+e.merchant:''); sub='不计消费 '+e.time; amt='¥'+money(e.amount); icoCls='amt-transfer'; }
     else { ico='存'; title='存款 · '+accountName(e.accountId)+(e.merchant?' · '+e.merchant:''); sub='不计消费 '+e.time; amt='¥'+money(e.amount); icoCls='amt-deposit'; }
     html += '<div class="list-item" data-edit="'+esc(e.id)+'"><div class="row-ico">'+ico+'</div><div class="li-main"><div class="li-title">'+esc(title)+'</div><div class="li-sub">'+esc(sub)+'</div></div><div class="row-amt '+icoCls+'">'+esc(amt)+'</div></div>';
@@ -1543,26 +1607,43 @@ function barHtml(name, amt, total, color){
   return '<div class="bar-row"><div class="bar-name" title="'+esc(name)+'">'+esc(name)+'</div><div class="bar-track"><div class="bar-fill" style="width:'+w.toFixed(1)+'%;background:'+esc(color)+'"></div></div><div class="bar-val">¥'+money(amt)+'</div></div>';
 }
 
+const ACC_DRAG_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 const ACT_ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 const ACT_ICON_BAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9 8.5l3 3.5 3-3.5"/><path d="M12 12v4.5"/><path d="M9.2 13.2h5.6"/><path d="M9.2 15.2h5.6"/></svg>';
+const ACT_ICON_LIMIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 9.5h19"/><path d="M6.5 15h4"/></svg>';
 const ACT_ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.9 11.2A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10 11v5M14 11v5"/></svg>';
-function renderSettings(){
-  const counts = recentCategoryCounts();
-  $('settingsAccounts').innerHTML = state.accounts.map(function(a){
-    const bal = accountBalance(a.id);
-    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(a.name)+'</div><div class="cat-subs'+(bal<0?' bal-neg':'')+'">余额 ¥'+money(bal)+'</div></div><div class="cat-actions">' +
+function accCardHtml(a){
+  const bal = accountBalance(a.id), k = accountKind(a);
+  const limit = Number(a.creditLimit) || 0;
+  const unsetLimit = k === 'credit' && !(limit > 0);
+  const avail = k === 'credit' && limit > 0 ? '<span class="acc-avail'+(creditAvail(a)<0?' bal-neg':'')+'">可用 ¥'+money(creditAvail(a))+'</span>' : '';
+  return '<div class="acc-card" data-acc-id="'+esc(a.id)+'">' +
+    '<span class="acc-drag-handle" aria-label="拖动到其他类型" title="拖动到其他类型">'+ACC_DRAG_ICON+'</span>' +
+    '<span class="acc-name">'+esc(a.name)+'</span>' +
+    '<span class="acc-bal'+(unsetLimit?' bal-unset':(bal<0?' bal-neg':''))+'"'+(unsetLimit?' title="信用账户未设额度"':'')+'>¥'+money(bal)+'</span>' + avail +
+    '<span class="acc-acts">' +
+      (k === 'credit' ? '<button type="button" class="act-btn" data-set-limit="'+esc(a.id)+'" title="额度" aria-label="设置额度">'+ACT_ICON_LIMIT+'</button>' : '') +
       '<button type="button" class="act-btn" data-rename-acc="'+esc(a.id)+'" title="改名" aria-label="改名">'+ACT_ICON_EDIT+'</button>' +
       '<button type="button" class="act-btn" data-set-bal="'+esc(a.id)+'" title="余额" aria-label="设置余额">'+ACT_ICON_BAL+'</button>' +
       '<button type="button" class="act-btn danger" data-del-acc="'+esc(a.id)+'" title="删除" aria-label="删除">'+ACT_ICON_DEL+'</button>' +
-      '</div></div>';
+    '</span></div>';
+}
+function renderSettings(){
+  const counts = recentCategoryCounts();
+  $('settingsAccounts').innerHTML = ACCOUNT_KINDS.map(function(g){
+    const list = state.accounts.filter(function(a){ return accountKind(a) === g[0]; });
+    return '<div class="acc-group" data-acc-group="'+g[0]+'">' +
+      '<div class="acc-group-head">'+esc(g[1])+'<span class="acc-group-count">'+list.length+'</span></div>' +
+      '<div class="acc-group-body">' + (list.length ? list.map(accCardHtml).join('') : '<div class="acc-drop-hint">拖动账户到这里</div>') + '</div></div>';
   }).join('');
-  $('settingsCategories').innerHTML = sortCatsByUse(state.categories, counts).map(function(c){
+  $('settingsCategories').innerHTML = state.categories.length ? sortCatsByUse(state.categories, counts).map(function(c){
     const subs = Array.isArray(c.subs) ? c.subs : [];
     return '<div class="settings-row"><div class="cat-meta"><div><i class="chip" style="padding:0;border:none"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+esc(c.color||'#94a3b8')+';margin-right:6px"></i>'+esc(c.name)+'</i></div><div class="cat-subs">'+(subs.length?esc(subs.join(' / ')):'未设置二级分类')+'</div></div><div class="cat-actions"><button class="link" data-rename-cat="'+esc(c.id)+'">改名</button><button class="link" data-edit-subs="'+esc(c.id)+'">二级分类</button><button class="del" data-del-cat="'+esc(c.id)+'">删除</button></div></div>';
-  }).join('');
-  $('settingsIncomeCats').innerHTML = sortCatsByUse(state.incomeCategories, counts).map(function(c){
-    return '<div class="settings-row"><span>'+esc(c.name)+'</span><div class="cat-actions"><button class="link" data-rename-inc="'+esc(c.id)+'">改名</button><button class="del" data-del-inc="'+esc(c.id)+'">删除</button></div></div>';
-  }).join('');
+  }).join('') : '<div class="empty">还没有消费分类，在下方添加</div>';
+  $('settingsIncomeCats').innerHTML = state.incomeCategories.length ? sortCatsByUse(state.incomeCategories, counts).map(function(c){
+    const subs = Array.isArray(c.subs) ? c.subs : [];
+    return '<div class="settings-row"><div class="cat-meta"><div><i class="chip" style="padding:0;border:none"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+esc(c.color||'#94a3b8')+';margin-right:6px"></i>'+esc(c.name)+'</i></div><div class="cat-subs">'+(subs.length?esc(subs.join(' / ')):'未设置二级分类')+'</div></div><div class="cat-actions"><button class="link" data-rename-inc="'+esc(c.id)+'">改名</button><button class="link" data-edit-subs-inc="'+esc(c.id)+'">二级分类</button><button class="del" data-del-inc="'+esc(c.id)+'">删除</button></div></div>';
+  }).join('') : '<div class="empty">还没有收入分类，在下方添加</div>';
   const nowD = new Date(), curM = monthOf(nowD), curY = todayStr(nowD).slice(0,4);
   const bScope = ui.budgetScope === 'yearly' ? 'yearly' : 'monthly';
   const bIsYear = bScope === 'yearly';
@@ -1574,6 +1655,15 @@ function renderSettings(){
   });
   $('settingsBudgets').innerHTML = budgetScopeHtml(bScope, expList);
   renderRecurringSettings();
+}
+function editCatSubs(list, id, sync){
+  const c = list.filter(function(x){ return x.id===id; })[0]; if (!c) return;
+  const input = prompt('设置「'+c.name+'」的二级分类，用逗号或顿号分隔（留空表示不启用）：', (c.subs||[]).join('，'));
+  if (input === null) return;
+  const seen = {};
+  c.subs = input.split(/[,，、;；\n]+/).map(function(x){ return x.trim(); }).filter(function(x){ if(!x || seen[x]) return false; seen[x]=true; return true; });
+  sync(c);
+  saveState(); renderAll(); toast('已更新二级分类');
 }
 function renderRecurringSettings(){
   const curM = monthOf(new Date());
@@ -1627,6 +1717,18 @@ function setAccountBalance(id){
   a.openingBalance = Math.round((val - accountFlow(id))*100)/100;
   saveState(); renderAll(); toast('已更新余额');
 }
+function setCreditLimit(id){
+  const a = state.accounts.filter(function(x){ return x.id===id; })[0];
+  if (!a) return;
+  const cur = Number(a.creditLimit) || 0;
+  const input = prompt('输入「'+a.name+'」的信用额度（留空或 0 表示不设置）：', cur ? cur.toFixed(2) : '');
+  if (input === null) return;
+  const raw = String(input).trim();
+  const val = raw ? Number(raw.replace(/[¥￥,\s]/g,'')) : 0;
+  if (!isFinite(val) || val < 0) return toast('请输入有效额度');
+  a.creditLimit = Math.round(val*100)/100;
+  saveState(); renderAll(); toast(a.creditLimit ? '已设置额度' : '已取消额度');
+}
 function renameIn(list, id, label){
   const item = list.filter(function(x){ return x.id===id; })[0];
   if (!item) return;
@@ -1655,7 +1757,7 @@ function editEntry(id){
   if (!e) return;
   ui.editingId = e.id; ui.type = e.type; ui.accountId = e.accountId; ui.toAccountId = e.toAccountId || ui.toAccountId;
   if (e.type==='expense') { ui.categoryId = e.categoryId || ui.categoryId; ui.subCategory = e.subCategory || ''; }
-  if (e.type==='income') ui.incomeCatId = e.categoryId || ui.incomeCatId;
+  if (e.type==='income') { ui.incomeCatId = e.categoryId || ui.incomeCatId; ui.incomeSub = e.subCategory || ''; }
   $('amountInput').value = e.amount; $('dateInput').value = e.date; $('timeInput').value = e.time || '';
   updateDateDisplays();
   $('merchantInput').value = e.merchant || '';
@@ -1825,7 +1927,7 @@ function ingestRows(rows, filename, defaultAccount){
     const key = platform+'|'+(orderId || (dt.date+'|'+dt.time+'|'+amount.toFixed(2)+'|'+merchant+'|'+item));
     if (existKeys[key]) { skipped++; continue; }
     existKeys[key] = 1;
-    const guessedAcc = guessAccount(pay) || defaultAccount || '';
+    const guessedAcc = [guessAccount(pay), defaultAccount].filter(function(id){ return id && state.accounts.some(function(a){ return a.id===id; }); })[0] || '';
     const suggested = guessCategory(merchant+' '+item);
     state.pending.push({
       id: uid('p_'), importKey: key, sourceName: platform + (fname ? ' · '+fname.replace(/\.[^.]+$/,'') : ''),
@@ -1875,7 +1977,7 @@ function buildCSV(){
   const head = ['日期','时间','类型','金额','付款/转出账户','转入账户','分类','二级分类','商户/备注','来源'];
   const rows = state.entries.slice().sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time);}).map(function(e){
     const c = category(e.categoryId, e.type);
-    return [e.date,e.time||'',typeName(e.type),e.amount.toFixed(2),accountName(e.accountId),e.toAccountId?accountName(e.toAccountId):'',c?c.name:'',e.type==='expense'?(e.subCategory||''):'',e.merchant||'',e.source==='import'?'账单导入':(e.source==='recurring'?'定期账单':'手动')];
+    return [e.date,e.time||'',typeName(e.type),e.amount.toFixed(2),accountName(e.accountId),e.toAccountId?accountName(e.toAccountId):'',c?c.name:'',(e.type==='expense'||e.type==='income')?(e.subCategory||''):'',e.merchant||'',e.source==='import'?'账单导入':(e.source==='recurring'?'定期账单':'手动')];
   });
   return '\uFEFF' + [head].concat(rows).map(function(r){ return r.map(csvEscape).join(','); }).join('\r\n');
 }
@@ -1911,11 +2013,12 @@ $('categoryChips').addEventListener('click', function(e){
 });
 $('subCategoryChips').addEventListener('click', function(e){
   const b = e.target.closest('[data-sub]'); if (!b) return;
-  ui.subCategory = b.getAttribute('data-sub'); renderSubChips();
+  if (ui.type === 'income') ui.incomeSub = b.getAttribute('data-sub'); else ui.subCategory = b.getAttribute('data-sub');
+  renderSubChips();
 });
 $('incomeCategoryChips').addEventListener('click', function(e){
   const b = e.target.closest('[data-iid]'); if (!b) return;
-  ui.incomeCatId = b.getAttribute('data-iid'); renderCategoryChips();
+  ui.incomeCatId = b.getAttribute('data-iid'); ui.incomeSub = defaultSub(ui.incomeCatId, 'income'); renderCategoryChips();
 });
 $('saveBtn').addEventListener('click', saveForm);
 $('accountPickerBtn').addEventListener('click', function(){ openAccountSheet('from'); });
@@ -2085,27 +2188,79 @@ $('statsCats').addEventListener('click', function(e){ const row=e.target.closest
 $('recentList').addEventListener('click', function(e){ const el=e.target.closest('[data-edit]'); if(el) editEntry(el.getAttribute('data-edit')); });
 
 // 设置
-$('addAccountBtn').addEventListener('click', function(){ const n=$('newAccountName').value.trim(); if(!n) return toast('请输入账户名称'); if(state.accounts.some(function(a){return a.name===n;})) return toast('账户已存在'); state.accounts.push({id:uid('a_'), name:n, kind:'other'}); $('newAccountName').value=''; saveState(); renderAll(); toast('已添加账户'); });
+$('addAccountBtn').addEventListener('click', function(){ const n=$('newAccountName').value.trim(); if(!n) return toast('请输入账户名称'); if(state.accounts.some(function(a){return a.name===n;})) return toast('账户已存在'); const k = $('newAccountKind').value; state.accounts.push({id:uid('a_'), name:n, kind: ACCOUNT_KIND_LABEL[k] ? k : 'other', openingBalance:0, creditLimit:0}); $('newAccountName').value=''; saveState(); renderAll(); toast('已添加账户'); });
 $('addCategoryBtn').addEventListener('click', function(){ const n=$('newCategoryName').value.trim(); if(!n) return toast('请输入分类名称'); if(state.categories.some(function(c){return c.name===n;})) return toast('分类已存在'); state.categories.push({id:uid('c_'), name:n, color:PALETTE[state.categories.length % PALETTE.length], subs:[]}); $('newCategoryName').value=''; saveState(); renderAll(); toast('已添加分类，可点“二级分类”设置细分'); });
-$('addIncomeCatBtn').addEventListener('click', function(){ const n=$('newIncomeCatName').value.trim(); if(!n) return toast('请输入名称'); if(state.incomeCategories.some(function(c){return c.name===n;})) return toast('已存在'); state.incomeCategories.push({id:uid('i_'), name:n, color:PALETTE[(state.incomeCategories.length+2) % PALETTE.length]}); $('newIncomeCatName').value=''; saveState(); renderAll(); toast('已添加'); });
-$('settingsAccounts').addEventListener('click', function(e){ const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
+$('addIncomeCatBtn').addEventListener('click', function(){ const n=$('newIncomeCatName').value.trim(); if(!n) return toast('请输入名称'); if(state.incomeCategories.some(function(c){return c.name===n;})) return toast('已存在'); state.incomeCategories.push({id:uid('i_'), name:n, color:PALETTE[(state.incomeCategories.length+2) % PALETTE.length], subs:[]}); $('newIncomeCatName').value=''; saveState(); renderAll(); toast('已添加'); });
+let accDrag = null;
+function moveAccountToKind(id, kind){
+  const a = state.accounts.filter(function(x){ return x.id===id; })[0];
+  if (!a || !ACCOUNT_KIND_LABEL[kind] || accountKind(a) === kind) return;
+  a.kind = kind;
+  saveState(); renderAll();
+  toast('已移到「'+ACCOUNT_KIND_LABEL[kind]+'」');
+}
+function accDropAt(x, y){
+  if (!accDrag) return;
+  const el = document.elementFromPoint(x, y);
+  const grp = el && el.closest ? el.closest('[data-acc-group]') : null;
+  if (grp !== accDrag.target) {
+    if (accDrag.target) accDrag.target.classList.remove('acc-drop-over');
+    accDrag.target = grp;
+    if (grp) grp.classList.add('acc-drop-over');
+  }
+}
+function accDragTick(){
+  if (!accDrag) return;
+  const y = accDrag.y;
+  if (y < 80) window.scrollBy(0, -Math.max(2, Math.min(10, (80 - y) / 4)));
+  else if (y > window.innerHeight - 140) window.scrollBy(0, Math.max(2, Math.min(10, (y - (window.innerHeight - 140)) / 4)));
+  accDropAt(accDrag.x, accDrag.y);
+  accDrag.raf = requestAnimationFrame(accDragTick);
+}
+$('settingsAccounts').addEventListener('pointerdown', function(e){
+  const h = e.target.closest('.acc-drag-handle'); if (!h || e.button > 0) return;
+  const card = h.closest('.acc-card'); if (!card || accDrag) return;
+  e.preventDefault();
+  const r = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.classList.add('acc-drag-ghost');
+  ghost.style.width = r.width + 'px';
+  ghost.style.left = r.left + 'px';
+  ghost.style.top = r.top + 'px';
+  document.body.appendChild(ghost);
+  card.classList.add('acc-dragging');
+  document.body.classList.add('acc-drag-live');
+  accDrag = { id: card.getAttribute('data-acc-id'), ghost: ghost, card: card, offX: e.clientX - r.left, offY: e.clientY - r.top, target: null, x: e.clientX, y: e.clientY, raf: 0 };
+  accDrag.raf = requestAnimationFrame(accDragTick);
+});
+window.addEventListener('pointermove', function(e){
+  if (!accDrag) return;
+  e.preventDefault();
+  accDrag.x = e.clientX; accDrag.y = e.clientY;
+  accDrag.ghost.style.left = (e.clientX - accDrag.offX) + 'px';
+  accDrag.ghost.style.top = (e.clientY - accDrag.offY) + 'px';
+  accDropAt(e.clientX, e.clientY);
+});
+function endAccDrag(e){
+  if (!accDrag) return;
+  const d = accDrag; accDrag = null;
+  cancelAnimationFrame(d.raf);
+  if (d.target) d.target.classList.remove('acc-drop-over');
+  if (d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+  d.card.classList.remove('acc-dragging');
+  document.body.classList.remove('acc-drag-live');
+  if (e && e.type === 'pointerup' && d.target) moveAccountToKind(d.id, d.target.getAttribute('data-acc-group'));
+}
+window.addEventListener('pointerup', endAccDrag);
+window.addEventListener('pointercancel', endAccDrag);
+$('settingsAccounts').addEventListener('click', function(e){ const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
 $('settingsCategories').addEventListener('click', function(e){
   const rb = e.target.closest('[data-rename-cat]');
   if (rb) { renameIn(state.categories, rb.getAttribute('data-rename-cat'), '分类'); return; }
   const eb = e.target.closest('[data-edit-subs]');
-  if (eb) {
-    const id = eb.getAttribute('data-edit-subs');
-    const c = state.categories.filter(function(x){ return x.id===id; })[0]; if (!c) return;
-    const input = prompt('设置「'+c.name+'」的二级分类，用逗号或顿号分隔（留空表示不启用）：', (c.subs||[]).join('，'));
-    if (input === null) return;
-    const seen = {};
-    c.subs = input.split(/[,，、;；\n]+/).map(function(x){ return x.trim(); }).filter(function(x){ if(!x || seen[x]) return false; seen[x]=true; return true; });
-    if (ui.categoryId === c.id && c.subs.indexOf(ui.subCategory) < 0) ui.subCategory = '';
-    saveState(); renderAll(); toast('已更新二级分类');
-    return;
-  }
+  if (eb) { editCatSubs(state.categories, eb.getAttribute('data-edit-subs'), function(c){ if (ui.categoryId === c.id && c.subs.indexOf(ui.subCategory) < 0) ui.subCategory = ''; }); return; }
   const b=e.target.closest('[data-del-cat]'); if(!b) return; const id=b.getAttribute('data-del-cat'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.categories=state.categories.filter(function(c){return c.id!==id;}); saveState(); renderAll(); });
-$('settingsIncomeCats').addEventListener('click', function(e){ const rb=e.target.closest('[data-rename-inc]'); if(rb){ renameIn(state.incomeCategories, rb.getAttribute('data-rename-inc'), '收入类型'); return; } const b=e.target.closest('[data-del-inc]'); if(!b) return; const id=b.getAttribute('data-del-inc'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.incomeCategories=state.incomeCategories.filter(function(c){return c.id!==id;}); saveState(); renderAll(); });
+$('settingsIncomeCats').addEventListener('click', function(e){ const eb=e.target.closest('[data-edit-subs-inc]'); if(eb){ editCatSubs(state.incomeCategories, eb.getAttribute('data-edit-subs-inc'), function(c){ if (ui.incomeCatId === c.id && c.subs.indexOf(ui.incomeSub) < 0) ui.incomeSub = ''; }); return; } const rb=e.target.closest('[data-rename-inc]'); if(rb){ renameIn(state.incomeCategories, rb.getAttribute('data-rename-inc'), '收入类型'); return; } const b=e.target.closest('[data-del-inc]'); if(!b) return; const id=b.getAttribute('data-del-inc'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.incomeCategories=state.incomeCategories.filter(function(c){return c.id!==id;}); saveState(); renderAll(); });
 document.addEventListener('click', function(e){
   const row = e.target.closest('.budget-row[data-budget-scope]');
   if (!row) return;
