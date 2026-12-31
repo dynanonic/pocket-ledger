@@ -152,6 +152,10 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .list-item .li-title{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list-item .li-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day-head{font-size:11.5px;color:var(--muted);font-weight:700;padding:10px 2px 4px}
+.bal-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.bal-row:last-child{border-bottom:none}
+.bal-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bal-neg,.cat-subs.bal-neg{color:var(--red)}
 .filter-card{padding:12px}
 .filter-card .filter-row{display:flex;gap:8px;align-items:center;margin-top:8px}
 .filter-card .filter-row select{flex:1}
@@ -310,6 +314,11 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <div class="card-head"><b>付款账户</b><span class="muted tiny">按实际付款账户</span></div>
         <div id="statsAccounts"></div>
       </div>
+      <div class="card">
+        <div class="card-head"><b>账户余额</b><span class="muted tiny" id="statsBalTotal"></span></div>
+        <div id="statsBalances"></div>
+        <div class="hint" style="margin-top:8px">余额 = 期初余额 + 全部已确认流水（消费/存款扣减，收入增加，转账一减一增），与所选月份无关。</div>
+      </div>
     </section>
 
     <!-- ============ 设置 ============ -->
@@ -410,7 +419,7 @@ function defaultState(){
     ['ceb','光大银行(4374)','bank'],['jt','交通银行信用卡','credit'],
     ['abc','农业银行','bank'],['icbc','工商银行','bank'],['boc','中国银行','bank'],
     ['ecny','数字人民币','wallet'],['cash','现金','cash']
-  ].map(function(x){ return {id:x[0], name:x[1], kind:x[2]}; });
+  ].map(function(x){ return {id:x[0], name:x[1], kind:x[2], openingBalance:0}; });
   return {
     version:1, accounts:accounts, categories:cats, incomeCategories:inc,
     rules:{}, entries:[], pending:[],
@@ -421,6 +430,7 @@ function normalizeState(s){
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
   s.accounts = Array.isArray(s.accounts) && s.accounts.length ? s.accounts : d.accounts;
+  s.accounts.forEach(function(a){ a.openingBalance = Number(a.openingBalance) || 0; });
   s.categories = Array.isArray(s.categories) && s.categories.length ? s.categories : d.categories;
   s.categories.forEach(function(c){
     if (Array.isArray(c.subs)) {
@@ -479,6 +489,22 @@ function toast(msg, action){
   t._tm = setTimeout(function(){ t.classList.remove('show'); t.classList.remove('has-act'); t._act = null; }, action ? 5000 : 2200);
 }
 function accountName(id){ const a=state.accounts.filter(function(x){return x.id===id;})[0]; return a?a.name:'未知账户'; }
+function accountFlow(id){
+  let sum = 0;
+  state.entries.forEach(function(e){
+    const amt = Number(e.amount)||0;
+    if (e.type==='expense' || e.type==='deposit') { if (e.accountId===id) sum -= amt; }
+    else if (e.type==='income') { if (e.accountId===id) sum += amt; }
+    else if (e.type==='transfer') { if (e.accountId===id) sum -= amt; if (e.toAccountId===id) sum += amt; }
+  });
+  return Math.round(sum*100)/100;
+}
+function accountBalance(id){
+  const a = state.accounts.filter(function(x){return x.id===id;})[0];
+  if (!a) return 0;
+  return Math.round(((Number(a.openingBalance)||0) + accountFlow(id))*100)/100;
+}
+function accountLabel(a){ return a.name + ' (¥' + money(accountBalance(a.id)) + ')'; }
 function category(id, type){ const list = type==='income'?state.incomeCategories:state.categories; const c=list.filter(function(x){return x.id===id;})[0]; return c||null; }
 function shiftMonth(m, delta){ const p=m.split('-').map(Number); const d=new Date(p[0], p[1]-1+delta, 1); return monthOf(d); }
 function dateDiff(a,b){ return Math.round((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
@@ -494,7 +520,7 @@ function switchView(v){
 
 // ============ 账户/分类加载 ============
 function fillAccountSelect(sel, selected){
-  sel.innerHTML = state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'; }).join('');
+  sel.innerHTML = state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(accountLabel(a))+'</option>'; }).join('');
   if (selected && state.accounts.some(function(a){return a.id===selected;})) sel.value = selected;
 }
 function renderAddSelects(){
@@ -647,7 +673,7 @@ function renderRecon(){
     const match = findManualMatch(p);
     const catOpts = '<option value="">选择分类…</option>' + state.categories.map(function(c){ return '<option value="'+esc(c.id)+'"'+(p.suggestedCategoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
     const subOpts = subOptionsHtml(p.suggestedCategoryId, p.subCategory||'');
-    const accOpts = '<option value="">选择付款账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(a.name)+'</option>'; }).join('');
+    const accOpts = '<option value="">选择付款账户…</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'"'+(p.accountId===a.id?' selected':'')+'>'+esc(accountLabel(a))+'</option>'; }).join('');
     return '<div class="pending-item" data-pid="'+esc(p.id)+'">' +
       '<div class="p-top"><div><div class="p-amt">¥'+money(p.amount)+'</div><div class="p-desc">'+esc(p.merchant||'—')+(p.item && p.item!==p.merchant ? ' · '+esc(p.item) : '')+'</div><div class="p-meta">'+esc(p.date)+' '+esc(p.time||'')+' · '+esc(p.sourceName||'账单')+(p.rawPay?' · 原支付：'+esc(p.rawPay):'')+'</div></div>'+(match?'<span class="badge b-match">已匹配手动记录</span>':'<span class="badge b-pending">待确认</span>')+'</div>' +
       (match?'<div class="hint hint-match" style="margin-top:5px">可能对应手动：'+esc(match.date)+' '+esc(match.merchant||'')+' ¥'+money(match.amount)+'（确认入账时会合并，不重复计）</div>':'') +
@@ -669,7 +695,7 @@ function renderList(){
   const m = ui.month;
   const f = ui.listFilter;
   const accSel = $('listAccountFilter');
-  accSel.innerHTML = '<option value="">全部账户</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'; }).join('');
+  accSel.innerHTML = '<option value="">全部账户</option>' + state.accounts.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(accountLabel(a))+'</option>'; }).join('');
   if (f.accountId && !state.accounts.some(function(a){ return a.id===f.accountId; })) f.accountId = '';
   accSel.value = f.accountId;
   const searchEl = $('listSearch');
@@ -740,6 +766,12 @@ function renderStats(){
   list.filter(function(e){return e.type==='expense';}).forEach(function(e){ byAcc[e.accountId||'__none']=(byAcc[e.accountId||'__none']||0)+e.amount; });
   const accList = Object.keys(byAcc).map(function(k){ return {name:k==='__none'?'未选账户':accountName(k), amt:byAcc[k]}; }).sort(function(a,b){return b.amt-a.amt;});
   $('statsAccounts').innerHTML = accList.length ? accList.map(function(x){ return barHtml(x.name, x.amt, st.expense, 'var(--primary)'); }).join('') : '<div class="empty">暂无数据</div>';
+  const bals = state.accounts.map(function(a){ return {name:a.name, bal:accountBalance(a.id)}; });
+  const totalBal = Math.round(bals.reduce(function(s,x){ return s+x.bal; }, 0)*100)/100;
+  $('statsBalTotal').textContent = '总余额 ¥'+money(totalBal);
+  $('statsBalances').innerHTML = bals.map(function(x){
+    return '<div class="bal-row"><span>'+esc(x.name)+'</span><span class="bal-amt'+(x.bal<0?' bal-neg':'')+'">¥'+money(x.bal)+'</span></div>';
+  }).join('');
 }
 function barHtml(name, amt, total, color){
   const w = total ? Math.max(2, Math.min(100, amt/total*100)) : 0;
@@ -748,7 +780,8 @@ function barHtml(name, amt, total, color){
 
 function renderSettings(){
   $('settingsAccounts').innerHTML = state.accounts.map(function(a){
-    return '<div class="settings-row"><span>'+esc(a.name)+'</span><div class="cat-actions"><button class="link" data-rename-acc="'+esc(a.id)+'">改名</button><button class="del" data-del-acc="'+esc(a.id)+'">删除</button></div></div>';
+    const bal = accountBalance(a.id);
+    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(a.name)+'</div><div class="cat-subs'+(bal<0?' bal-neg':'')+'">余额 ¥'+money(bal)+'</div></div><div class="cat-actions"><button class="link" data-rename-acc="'+esc(a.id)+'">改名</button><button class="link" data-set-bal="'+esc(a.id)+'">余额</button><button class="del" data-del-acc="'+esc(a.id)+'">删除</button></div></div>';
   }).join('');
   $('settingsCategories').innerHTML = state.categories.map(function(c){
     const subs = Array.isArray(c.subs) ? c.subs : [];
@@ -757,6 +790,19 @@ function renderSettings(){
   $('settingsIncomeCats').innerHTML = state.incomeCategories.map(function(c){
     return '<div class="settings-row"><span>'+esc(c.name)+'</span><div class="cat-actions"><button class="link" data-rename-inc="'+esc(c.id)+'">改名</button><button class="del" data-del-inc="'+esc(c.id)+'">删除</button></div></div>';
   }).join('');
+}
+function setAccountBalance(id){
+  const a = state.accounts.filter(function(x){ return x.id===id; })[0];
+  if (!a) return;
+  const cur = accountBalance(id);
+  const input = prompt('输入「'+a.name+'」当前实际余额（可为负数；系统会按已有流水自动反推期初余额）：', cur.toFixed(2));
+  if (input === null) return;
+  const raw = String(input).trim();
+  if (!raw) return toast('请输入有效金额');
+  const val = Number(raw.replace(/[¥￥,\s]/g,''));
+  if (!isFinite(val)) return toast('请输入有效金额');
+  a.openingBalance = Math.round((val - accountFlow(id))*100)/100;
+  saveState(); renderAll(); toast('已更新余额');
 }
 function renameIn(list, id, label){
   const item = list.filter(function(x){ return x.id===id; })[0];
@@ -1121,7 +1167,7 @@ $('recentList').addEventListener('click', function(e){ const el=e.target.closest
 $('addAccountBtn').addEventListener('click', function(){ const n=$('newAccountName').value.trim(); if(!n) return toast('请输入账户名称'); if(state.accounts.some(function(a){return a.name===n;})) return toast('账户已存在'); state.accounts.push({id:uid('a_'), name:n, kind:'other'}); $('newAccountName').value=''; saveState(); renderAll(); toast('已添加账户'); });
 $('addCategoryBtn').addEventListener('click', function(){ const n=$('newCategoryName').value.trim(); if(!n) return toast('请输入分类名称'); if(state.categories.some(function(c){return c.name===n;})) return toast('分类已存在'); state.categories.push({id:uid('c_'), name:n, color:PALETTE[state.categories.length % PALETTE.length], subs:[]}); $('newCategoryName').value=''; saveState(); renderAll(); toast('已添加分类，可点“二级分类”设置细分'); });
 $('addIncomeCatBtn').addEventListener('click', function(){ const n=$('newIncomeCatName').value.trim(); if(!n) return toast('请输入名称'); if(state.incomeCategories.some(function(c){return c.name===n;})) return toast('已存在'); state.incomeCategories.push({id:uid('i_'), name:n, color:PALETTE[(state.incomeCategories.length+2) % PALETTE.length]}); $('newIncomeCatName').value=''; saveState(); renderAll(); toast('已添加'); });
-$('settingsAccounts').addEventListener('click', function(e){ const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
+$('settingsAccounts').addEventListener('click', function(e){ const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
 $('settingsCategories').addEventListener('click', function(e){
   const rb = e.target.closest('[data-rename-cat]');
   if (rb) { renameIn(state.categories, rb.getAttribute('data-rename-cat'), '分类'); return; }
