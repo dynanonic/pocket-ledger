@@ -259,7 +259,8 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .acc-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .acc-bal{flex:none;font-weight:700;font-variant-numeric:tabular-nums;font-size:12.5px}
 .acc-bal.bal-unset{color:var(--warn)}
-.acc-avail{flex:none;font-size:11px;color:var(--muted)}
+.acc-bal-btn{flex:none;padding:2px 5px;margin:-2px -5px;border-radius:8px;text-decoration:underline dotted;text-underline-offset:2px;-webkit-tap-highlight-color:transparent}
+.acc-bal-btn:active{transform:scale(.95)}
 .acc-acts{flex:none;display:flex;align-items:center;gap:3px}
 .acc-acts .act-btn{width:26px;height:26px;border-radius:9px}
 .acc-acts .act-btn svg{width:14px;height:14px}
@@ -733,7 +734,7 @@ let ui = {
   toAccountId: '',
   categoryId: state.settings.lastCategory || '',
   incomeCatId: state.settings.lastIncomeCat || '',
-  subCategory: '', incomeSub: '', editingId: null, period: 'month',
+  subCategory: '', incomeSub: '', editingId: null, period: 'month', accAmtMode: {},
   listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts', statsDate: todayStr(),
   customFrom: monthOf(new Date())+'-01', customTo: todayStr(), trendMonths: 6, recType: 'expense', budgetScope: 'monthly'
 };
@@ -1620,12 +1621,20 @@ const ACT_ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 function accCardHtml(a){
   const bal = accountBalance(a.id), k = accountKind(a);
   const limit = Number(a.creditLimit) || 0;
-  const unsetLimit = k === 'credit' && !(limit > 0);
-  const avail = k === 'credit' && limit > 0 ? '<span class="acc-avail'+(creditAvail(a)<0?' bal-neg':'')+'">可用 ¥'+money(creditAvail(a))+'</span>' : '';
+  let amt;
+  if (k === 'credit') {
+    const modes = limit > 0 ? 3 : 2;
+    const mode = ((ui.accAmtMode && ui.accAmtMode[a.id]) || 0) % modes;
+    let txt = '¥'+money(bal), cls = limit <= 0 ? ' bal-unset' : (bal < 0 ? ' bal-neg' : '');
+    if (mode === 1 && limit > 0) { const av = creditAvail(a); txt = '可用 ¥'+money(av); cls = av < 0 ? ' bal-neg' : ''; }
+    else if (mode === (limit > 0 ? 2 : 1)) { txt = '已用 ¥'+money(creditUsed(a)); cls = ''; }
+    amt = '<button type="button" class="acc-bal acc-bal-btn'+cls+'" data-acc-amt="'+esc(a.id)+'" title="点击切换：'+(limit > 0 ? '余额 / 可用 / 已用' : '余额 / 已用')+'">'+txt+'</button>';
+  } else {
+    amt = '<span class="acc-bal'+(bal < 0 ? ' bal-neg' : '')+'">¥'+money(bal)+'</span>';
+  }
   return '<div class="acc-card" data-acc-id="'+esc(a.id)+'">' +
     '<span class="acc-drag-handle" aria-label="拖动到其他类型" title="拖动到其他类型">'+ACC_DRAG_ICON+'</span>' +
-    '<span class="acc-name">'+esc(a.name)+'</span>' +
-    '<span class="acc-bal'+(unsetLimit?' bal-unset':(bal<0?' bal-neg':''))+'"'+(unsetLimit?' title="信用账户未设额度"':'')+'>¥'+money(bal)+'</span>' + avail +
+    '<span class="acc-name">'+esc(a.name)+'</span>' + amt +
     '<span class="acc-acts">' +
       (k === 'credit' ? '<button type="button" class="act-btn" data-set-limit="'+esc(a.id)+'" title="额度" aria-label="设置额度">'+ACT_ICON_LIMIT+'</button>' : '') +
       '<button type="button" class="act-btn" data-rename-acc="'+esc(a.id)+'" title="改名" aria-label="改名">'+ACT_ICON_EDIT+'</button>' +
@@ -2282,7 +2291,7 @@ function endAccDrag(e){
 }
 window.addEventListener('pointerup', endAccDrag);
 window.addEventListener('pointercancel', endAccDrag);
-$('settingsAccounts').addEventListener('click', function(e){ const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
+$('settingsAccounts').addEventListener('click', function(e){ const ab=e.target.closest('[data-acc-amt]'); if(ab){ const id=ab.getAttribute('data-acc-amt'); const a=state.accounts.filter(function(x){return x.id===id;})[0]; if(!a) return; const modes=Number(a.creditLimit)>0?3:2; ui.accAmtMode = ui.accAmtMode || {}; ui.accAmtMode[id] = ((ui.accAmtMode[id]||0)+1) % modes; renderSettings(); return; } const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); saveState(); renderAll(); });
 $('settingsCategories').addEventListener('click', function(e){
   const rb = e.target.closest('[data-rename-cat]');
   if (rb) { renameIn(state.categories, rb.getAttribute('data-rename-cat'), '分类'); return; }
