@@ -1,0 +1,17 @@
+{
+  "name": "随手账本 · 本地记账",
+  "short_name": "随手账本",
+  "description": "iPhone 优先的本地记账工具：平时随手记，月底导账单核对，分类由自己确认。数据仅存本机。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
