@@ -264,6 +264,15 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .acc-acts{flex:none;display:flex;align-items:center;gap:3px}
 .acc-acts .act-btn{width:26px;height:26px;border-radius:9px}
 .acc-acts .act-btn svg{width:14px;height:14px}
+.acc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;cursor:pointer}
+.acc-main .acc-name{flex:none}
+.acc-sub{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.acc-sub.due-soon{color:var(--danger-fg);font-weight:700}
+.acc-detail-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 0 8px;border-bottom:1px solid var(--line-soft)}
+.acc-detail-meta{font-size:11.5px;color:var(--muted);line-height:1.65;flex:1;min-width:0}
+.acc-detail-bal{font-size:20px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.acc-detail-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.acc-detail-actions .ghost{padding:6px 10px;border-radius:10px;font-size:11.5px}
 .acc-drag-live{-webkit-user-select:none;user-select:none}
 .add-row button{background:var(--btn-grad);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);border-radius:12px;padding:0 14px;font-weight:800;font-size:13px}
 .tabbar{position:fixed;left:12px;right:12px;bottom:calc(10px + var(--safe-bottom));z-index:30;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);border-radius:24px;display:grid;grid-template-columns:repeat(5,1fr);padding:6px;box-shadow:var(--glass-highlight),var(--shadow-pop)}
@@ -312,6 +321,13 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 .heat-cell{aspect-ratio:1/1;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--muted)}
 .heat-legend{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:10.5px;color:var(--muted);margin-top:8px}
 .heat-legend i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.heat-cell{flex-direction:column;gap:0;line-height:1.1;padding:2px;cursor:pointer}
+.heat-cell .heat-d{font-size:11px;font-weight:700}
+.heat-cell .heat-amt{font-size:8.5px;font-weight:700;opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.heat-cell.selected{box-shadow:inset 0 0 0 2px var(--primary-dark),0 0 0 2px var(--primary-soft)}
+.heat-day{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:8px}
+.heat-day-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--muted);margin-bottom:2px}
+.heat-day-head b{font-size:13px;color:var(--ink)}
 .b-recur{background:var(--primary-soft);color:var(--primary-dark)}
 .primary:active,.ghost:active,.chip:active,.icon-btn:active,.month-bar button:active,.add-row button:active,.file-btn:active,.tabbar button:active{transform:scale(.96)}
 .card,.kpi,.pending-item,.picker-btn,.input-icon,input,select,.seg,.seg button,.primary,.ghost,.month-bar button,.icon-btn,.tabbar,.tabbar button,.sheet,.sheet-row,.toast,.add-row button,.file-btn,.row-ico,.logo{corner-shape:squircle}
@@ -515,6 +531,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <button type="button" data-target="secAccounts" class="active">账户管理</button>
         <button type="button" data-target="secCategories">消费分类</button>
         <button type="button" data-target="secIncome">收入类型</button>
+        <button type="button" data-target="secRules">自动分类</button>
         <button type="button" data-target="secBudget">预算</button>
         <button type="button" data-target="secRecurring">定期账单</button>
         <button type="button" data-target="secBackup">数据与备份</button>
@@ -551,6 +568,16 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
           <button id="addIncomeCatBtn">添加</button>
         </div>
       </div>
+      <div class="card settings-sec settings-page hidden" id="secRules">
+        <div class="card-head"><b>自动分类规则</b><span class="muted tiny">导入账单时按商户关键词匹配分类</span></div>
+        <div id="settingsRules"></div>
+        <div class="add-row">
+          <input id="newRuleKeyword" placeholder="商户关键词，如：美团" autocomplete="off">
+          <select id="newRuleCat" aria-label="消费分类"></select>
+          <button id="addRuleBtn">添加</button>
+        </div>
+        <div class="hint" style="margin-top:10px">确认导入账单时会自动学习新规则（商户 → 分类）；这里可以查看、删除或手动添加。匹配时关键词越长越优先。</div>
+      </div>
       <div class="card settings-sec settings-page hidden" id="secBudget">
         <div class="card-head">
           <div><b id="settingsBudgetTitle">月度预算</b> <span class="muted tiny" id="settingsBudgetPeriod">每月通用</span></div>
@@ -566,6 +593,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
       <div class="card settings-sec settings-page hidden" id="secRecurring">
         <div class="card-head"><b>定期账单</b><span class="muted tiny">到期后在「核对」生成待确认</span></div>
         <div id="settingsRecurring"></div>
+        <div class="hint" id="recSummary" style="margin-top:6px"></div>
         <div class="seg" id="recTypeSeg" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
           <button type="button" data-rectype="expense" class="active">消费</button>
           <button type="button" data-rectype="income">收入</button>
@@ -585,6 +613,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <label id="recToWrap" class="hidden">转入账户<select id="recToAcc"></select></label>
         <div class="btn-row">
           <button class="primary small" id="addRecurringBtn">添加定期账单</button>
+          <button class="ghost small hidden" id="cancelRecEditBtn" type="button">取消编辑</button>
         </div>
         </div>
         <div class="hint" style="margin-top:10px">每月到号后自动在「核对」生成一条待确认，确认后才计入消费 / 计入收入 / 执行转账；添加当月若已过日期，从下个月开始生成。定期转账不计入消费，只影响两个账户的余额。</div>
@@ -634,6 +663,12 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
     <div class="sheet-title" id="accSheetTitle">选择账户</div>
     <div class="sheet-list" id="accSheetList"></div>
   </div>
+  <div id="accDetailMask" class="sheet-mask hidden"></div>
+  <div id="accDetailSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="accDetailTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="accDetailTitle">账户详情</div>
+    <div id="accDetailBody"></div>
+  </div>
   <div id="toast" class="toast"></div>
 </div>
 
@@ -678,7 +713,7 @@ const DEFAULT_INCOME_SUBS = {
 function defaultState(){
   return {
     version:1, accounts:[], categories:[], incomeCategories:[],
-    rules:{}, entries:[], pending:[],
+    rules:{}, ruleUpdatedAt:{}, entries:[], pending:[],
     budgets:{ monthly:{ total:0, byCategory:{} }, yearly:{ total:0, byCategory:{} } }, recurrings:[],
     settings:{lastAccount:'', lastCategory:'', lastIncomeCat:'', lastSubs:{}}
   };
@@ -705,6 +740,8 @@ function normalizeState(s){
     a.openingBalance = Number(a.openingBalance) || 0;
     if (!ACCOUNT_KIND_LABEL[a.kind]) a.kind = 'other';
     a.creditLimit = Math.max(0, Number(a.creditLimit) || 0);
+    a.billDay = Math.min(31, Math.max(0, Math.round(Number(a.billDay) || 0)));
+    a.dueDay = Math.min(31, Math.max(0, Math.round(Number(a.dueDay) || 0)));
   });
   s.categories = Array.isArray(s.categories) && s.categories.length ? s.categories : d.categories;
   s.categories.forEach(function(c){
@@ -724,11 +761,12 @@ function normalizeState(s){
       c.subs = (DEFAULT_INCOME_SUBS[c.id]||[]).slice();
     }
   });
-  s.rules = s.rules || {};
+  s.rules = (s.rules && typeof s.rules === 'object') ? s.rules : {};
+  s.ruleUpdatedAt = (s.ruleUpdatedAt && typeof s.ruleUpdatedAt === 'object') ? s.ruleUpdatedAt : {};
   s.pending = s.pending || [];
   s.tombstones = Array.isArray(s.tombstones) ? s.tombstones.filter(function(t){ return t && t.id; }) : [];
   if (!s.metaTombstones || typeof s.metaTombstones !== 'object') s.metaTombstones = {};
-  ['accounts','categories','incomeCategories','recurrings'].forEach(function(k){
+  ['accounts','categories','incomeCategories','recurrings','rules'].forEach(function(k){
     if (!s.metaTombstones[k] || typeof s.metaTombstones[k] !== 'object') s.metaTombstones[k] = {};
   });
   s.entries = Array.isArray(s.entries) ? s.entries : [];
@@ -772,7 +810,8 @@ let ui = {
   incomeCatId: state.settings.lastIncomeCat || '',
   subCategory: '', incomeSub: '', editingId: null, period: 'month', accAmtMode: {},
   listFilter: {q:'', type:'', accountId:''}, expandedCats: {}, settingsTab: 'secAccounts', statsDate: todayStr(),
-  customFrom: monthOf(new Date())+'-01', customTo: todayStr(), trendMonths: 6, recType: 'expense', budgetScope: 'monthly'
+  customFrom: monthOf(new Date())+'-01', customTo: todayStr(), trendMonths: 6, recType: 'expense', budgetScope: 'monthly',
+  calSelected: todayStr(), recEditingId: null
 };
 function defaultSub(catId, type){
   const c = category(catId, type || 'expense');
@@ -990,6 +1029,105 @@ function renderAccountSheet(){
   });
   $('accSheetList').innerHTML = html;
 }
+let accDetailId = null;
+function openAccountDetail(id){
+  const a = state.accounts.filter(function(x){ return x.id === id; })[0];
+  if (!a) return;
+  accDetailId = id;
+  $('accDetailTitle').textContent = a.name + ' · ' + ACCOUNT_KIND_LABEL[accountKind(a)];
+  renderAccountDetail();
+  $('accDetailMask').classList.remove('hidden');
+  $('accDetailSheet').classList.remove('hidden');
+  requestAnimationFrame(function(){
+    $('accDetailMask').classList.add('show');
+    $('accDetailSheet').classList.add('show');
+  });
+}
+function closeAccountDetail(){
+  accDetailId = null;
+  $('accDetailMask').classList.remove('show');
+  $('accDetailSheet').classList.remove('show');
+  setTimeout(function(){
+    if (!$('accDetailSheet').classList.contains('show')) {
+      $('accDetailMask').classList.add('hidden');
+      $('accDetailSheet').classList.add('hidden');
+    }
+  }, 230);
+}
+function renderAccountDetail(){
+  const a = state.accounts.filter(function(x){ return x.id === accDetailId; })[0];
+  if (!a) { closeAccountDetail(); return; }
+  const bal = accountBalance(a.id), k = accountKind(a), limit = Number(a.creditLimit) || 0;
+  const balHtml = '<div class="acc-detail-bal'+(bal < 0 ? ' bal-neg' : '')+'">¥'+money(bal)+'</div>';
+  const meta = [];
+  const actions = [];
+  if (k === 'credit') {
+    meta.push('额度 ¥'+money(limit));
+    meta.push('已用 ¥'+money(creditUsed(a)));
+    meta.push('可用 ¥'+money(creditAvail(a)));
+    if (Number(a.billDay) > 0) meta.push('账单日 每月 '+a.billDay+' 日');
+    const due = nextDayOfMonth(a.dueDay);
+    if (due) {
+      const dn = daysUntilDate(due);
+      meta.push('还款日 每月 '+a.dueDay+' 日 · 下次 '+fmtMonthDay(due)+(dn === 0 ? '（今天）' : '（'+dn+' 天后）'));
+    }
+    actions.push('<button type="button" class="ghost" data-detail-bill="'+esc(a.id)+'">账单日：'+(Number(a.billDay) > 0 ? '每月 '+a.billDay+' 日' : '未设置')+'</button>');
+    actions.push('<button type="button" class="ghost" data-detail-due="'+esc(a.id)+'">还款日：'+(Number(a.dueDay) > 0 ? '每月 '+a.dueDay+' 日' : '未设置')+'</button>');
+    actions.push('<button type="button" class="ghost" data-detail-limit="'+esc(a.id)+'">额度 ¥'+money(limit)+'</button>');
+  }
+  const list = state.entries.filter(function(e){ return e.accountId === a.id || e.toAccountId === a.id; })
+    .sort(function(x, y){ return ((y.date || '') + (y.time || '')).localeCompare((x.date || '') + (x.time || '')); });
+  let rows = '';
+  list.forEach(function(e){
+    let ico = '−', cls = 'amt-exp', title = '', amt = '';
+    const c = category(e.categoryId, e.type);
+    if (e.type === 'expense') {
+      ico = '支'; cls = 'amt-exp';
+      title = (c ? c.name : '未分类') + (e.subCategory ? ' · '+e.subCategory : '') + (e.merchant ? ' · '+e.merchant : '');
+      amt = '−¥'+money(e.amount);
+    } else if (e.type === 'income') {
+      ico = '收'; cls = 'amt-inc';
+      title = (c ? c.name : '收入') + (e.subCategory ? ' · '+e.subCategory : '') + (e.merchant ? ' · '+e.merchant : '');
+      amt = '+¥'+money(e.amount);
+    } else if (e.type === 'transfer') {
+      ico = '转'; cls = 'amt-transfer';
+      if (e.accountId === a.id) { title = '转出 → '+accountName(e.toAccountId) + (e.merchant ? ' · '+e.merchant : ''); amt = '−¥'+money(e.amount); }
+      else { title = '转入 ← '+accountName(e.accountId) + (e.merchant ? ' · '+e.merchant : ''); amt = '+¥'+money(e.amount); }
+    } else {
+      ico = '存'; cls = 'amt-deposit';
+      title = '存款' + (e.merchant ? ' · '+e.merchant : ''); amt = '−¥'+money(e.amount);
+    }
+    rows += '<div class="list-item" data-detail-edit="'+esc(e.id)+'"><div class="row-ico">'+ico+'</div><div class="li-main"><div class="li-title">'+esc(title)+'</div><div class="li-sub">'+esc((e.date || '') + ' ' + (e.time || ''))+'</div></div><div class="row-amt '+cls+'">'+esc(amt)+'</div></div>';
+  });
+  $('accDetailBody').innerHTML =
+    '<div class="acc-detail-head"><div class="acc-detail-meta">'+esc(meta.join(' · ') || ('当前余额 · '+ACCOUNT_KIND_LABEL[k]))+'</div>'+balHtml+'</div>' +
+    (actions.length ? '<div class="acc-detail-actions">'+actions.join('')+'</div>' : '') +
+    (rows || '<div class="empty">这个账户还没有流水</div>');
+}
+function setCreditDay(id, field){
+  const a = state.accounts.filter(function(x){ return x.id === id; })[0]; if (!a) return;
+  const label = field === 'billDay' ? '账单日' : '还款日';
+  const cur = Number(a[field]) || 0;
+  const input = prompt('输入「'+a.name+'」的'+label+'（每月几号，1–31；留空或 0 取消）：', cur > 0 ? String(cur) : '');
+  if (input === null) return;
+  const raw = String(input).trim();
+  const v = raw ? Number(raw) : 0;
+  if (!isFinite(v) || v < 0 || v > 31 || Math.floor(v) !== v) return toast('请输入 1–31 的整数');
+  a[field] = v; a.updatedAt = nowIso();
+  saveState(); renderAll(); renderAccountDetail();
+  toast(v > 0 ? '已设置'+label+'：每月 '+v+' 日' : '已取消'+label);
+}
+$('accDetailMask').addEventListener('click', closeAccountDetail);
+$('accDetailBody').addEventListener('click', function(e){
+  const bill = e.target.closest('[data-detail-bill]');
+  if (bill) { setCreditDay(bill.getAttribute('data-detail-bill'), 'billDay'); return; }
+  const due = e.target.closest('[data-detail-due]');
+  if (due) { setCreditDay(due.getAttribute('data-detail-due'), 'dueDay'); return; }
+  const lim = e.target.closest('[data-detail-limit]');
+  if (lim) { setCreditLimit(lim.getAttribute('data-detail-limit')); renderAccountDetail(); return; }
+  const row = e.target.closest('[data-detail-edit]');
+  if (row) { const id = row.getAttribute('data-detail-edit'); closeAccountDetail(); editEntry(id); }
+});
 function hexRgba(hex, a){
   let h = String(hex||'#94a3b8').replace('#','');
   if (h.length === 3) h = h.split('').map(function(c){ return c+c; }).join('');
@@ -1630,6 +1768,11 @@ function renderTopMerchants(list){
     return '<div class="bar-row"><div class="bar-name" title="'+esc(x.name)+' · '+x.n+' 笔">'+esc(x.name)+'</div><div class="bar-track"><div class="bar-fill" style="width:'+w.toFixed(1)+'%;background:var(--red)"></div></div><div class="bar-val" title="'+x.n+' 笔">¥'+money(x.amt)+'</div></div>';
   }).join('') : '<div class="empty">暂无消费</div>';
 }
+function compactMoney(v){
+  v = Number(v) || 0;
+  if (v >= 1000) return '¥' + (Math.round(v / 100) / 10) + 'k';
+  return '¥' + (Math.round(v * 10) / 10);
+}
 function renderHeat(anchorMonth){
   const p = anchorMonth.split('-').map(Number);
   const first = new Date(p[0], p[1]-1, 1);
@@ -1641,7 +1784,12 @@ function renderHeat(anchorMonth){
   });
   let max = 0;
   Object.keys(byDay).forEach(function(k){ if (byDay[k] > max) max = byDay[k]; });
-  $('heatSub').textContent = anchorMonth + ' · 点日期看金额';
+  let sel = ui.calSelected || '';
+  if (sel.slice(0,7) !== anchorMonth) {
+    sel = monthOf(new Date()) === anchorMonth ? todayStr() : anchorMonth + '-01';
+    ui.calSelected = sel;
+  }
+  $('heatSub').textContent = anchorMonth + ' · 点日期看当天流水';
   let html = ['一','二','三','四','五','六','日'].map(function(d){ return '<div class="heat-h">'+d+'</div>'; }).join('');
   for (let i=0;i<offset;i++) html += '<div></div>';
   for (let d=1; d<=dim; d++){
@@ -1649,10 +1797,23 @@ function renderHeat(anchorMonth){
     const v = byDay[date] || 0;
     const a = max>0 && v>0 ? 0.12 + 0.78*(v/max) : 0;
     const style = v>0 ? 'background:rgba(245,158,11,'+a.toFixed(2)+');'+(a>=0.55?'color:#fff;':'') : '';
-    html += '<div class="heat-cell" data-heat-date="'+date+'" data-heat-amt="'+v+'" style="'+style+'">'+d+'</div>';
+    html += '<div class="heat-cell'+(date===sel?' selected':'')+'" data-heat-date="'+date+'" data-heat-amt="'+v+'" style="'+style+'">' +
+      '<span class="heat-d">'+d+'</span>' +
+      (v > 0 ? '<span class="heat-amt">'+esc(compactMoney(v))+'</span>' : '') + '</div>';
   }
+  const dayList = state.entries.filter(function(e){ return e.date === sel; }).sort(function(a,b){
+    return ((a.time||'')+' '+(a.id||'')).localeCompare((b.time||'')+' '+(b.id||''));
+  });
+  const dt = statsFor(dayList);
+  const bits = [];
+  if (dt.expense > 0) bits.push('消费 ¥'+money(dt.expense));
+  if (dt.income > 0) bits.push('收入 ¥'+money(dt.income));
+  if (dt.transfer > 0) bits.push('转账 ¥'+money(dt.transfer));
+  if (dt.deposit > 0) bits.push('存款 ¥'+money(dt.deposit));
   $('statsHeat').innerHTML = '<div class="heat-grid">'+html+'</div>' +
-    (max>0 ? '<div class="heat-legend"><span>少</span>'+[0.12,0.3,0.5,0.7,0.9].map(function(a){ return '<i style="background:rgba(245,158,11,'+a+')"></i>'; }).join('')+'<span>多</span></div>' : '<div class="hint" style="margin-top:8px">该月暂无已确认消费</div>');
+    (max>0 ? '<div class="heat-legend"><span>少</span>'+[0.12,0.3,0.5,0.7,0.9].map(function(a){ return '<i style="background:rgba(245,158,11,'+a+')"></i>'; }).join('')+'<span>多</span></div>' : '<div class="hint" style="margin-top:8px">该月暂无已确认消费</div>') +
+    '<div class="heat-day"><div class="heat-day-head"><b>'+esc(sel)+'</b><span>'+esc(bits.length ? bits.join(' · ') : '无记录')+'</span></div>' +
+    (dayList.length ? dayList.map(rowRecent).join('') : '<div class="empty">当天没有记录</div>') + '</div>';
 }
 function barHtml(name, amt, total, color){
   const w = total ? Math.max(2, Math.min(100, amt/total*100)) : 0;
@@ -1665,6 +1826,31 @@ const ACT_ICON_BAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ACT_ICON_SUBS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M9 12h11"/><path d="M9 19h11"/><path d="M4 12v7"/><path d="M4 12h5"/><path d="M4 19h5"/></svg>';
 const ACT_ICON_LIMIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 9.5h19"/><path d="M6.5 15h4"/></svg>';
 const ACT_ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.9 11.2A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10 11v5M14 11v5"/></svg>';
+function nextDayOfMonth(day){
+  day = Math.round(Number(day) || 0);
+  if (day < 1 || day > 31) return null;
+  const now = new Date();
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const mk = function(y, m){ const dim = new Date(y, m + 1, 0).getDate(); return new Date(y, m, Math.min(day, dim)); };
+  let d = mk(t0.getFullYear(), t0.getMonth());
+  if (d < t0) d = mk(t0.getFullYear(), t0.getMonth() + 1);
+  return d;
+}
+function fmtMonthDay(d){ return (d.getMonth()+1)+'/'+d.getDate(); }
+function daysUntilDate(d){
+  const now = new Date();
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((d - t0) / 86400000);
+}
+function creditDueText(a){
+  const due = nextDayOfMonth(a.dueDay);
+  if (due) {
+    const dn = daysUntilDate(due);
+    return { text: '还款日 每月 '+a.dueDay+' 日 · 下次 '+fmtMonthDay(due)+(dn === 0 ? '（今天）' : '（'+dn+' 天后）'), soon: dn <= 7 };
+  }
+  if (Number(a.billDay) > 0) return { text: '账单日 每月 '+a.billDay+' 日', soon: false };
+  return null;
+}
 function accCardHtml(a){
   const bal = accountBalance(a.id), k = accountKind(a);
   const limit = Number(a.creditLimit) || 0;
@@ -1679,15 +1865,36 @@ function accCardHtml(a){
   } else {
     amt = '<span class="acc-bal'+(bal < 0 ? ' bal-neg' : '')+'">¥'+money(bal)+'</span>';
   }
+  const due = k === 'credit' ? creditDueText(a) : null;
   return '<div class="acc-card" data-acc-id="'+esc(a.id)+'">' +
     '<span class="acc-drag-handle" aria-label="拖动到其他类型" title="拖动到其他类型">'+ACC_DRAG_ICON+'</span>' +
-    '<span class="acc-name">'+esc(a.name)+'</span>' + amt +
+    '<span class="acc-main" data-acc-open="'+esc(a.id)+'"><span class="acc-name">'+esc(a.name)+'</span>' +
+      (due ? '<span class="acc-sub'+(due.soon?' due-soon':'')+'">'+esc(due.text)+'</span>' : '') +
+    '</span>' + amt +
     '<span class="acc-acts">' +
       (k === 'credit' ? '<button type="button" class="act-btn" data-set-limit="'+esc(a.id)+'" title="额度" aria-label="设置额度">'+ACT_ICON_LIMIT+'</button>' : '') +
       '<button type="button" class="act-btn" data-rename-acc="'+esc(a.id)+'" title="改名" aria-label="改名">'+ACT_ICON_EDIT+'</button>' +
       '<button type="button" class="act-btn" data-set-bal="'+esc(a.id)+'" title="余额" aria-label="设置余额">'+ACT_ICON_BAL+'</button>' +
       '<button type="button" class="act-btn danger" data-del-acc="'+esc(a.id)+'" title="删除" aria-label="删除">'+ACT_ICON_DEL+'</button>' +
     '</span></div>';
+}
+function renderRules(){
+  const box = $('settingsRules');
+  if (!box) return;
+  const rules = state.rules || {};
+  const keys = Object.keys(rules).sort(function(a,b){ return a.localeCompare(b, 'zh-Hans-CN'); });
+  box.innerHTML = keys.length ? keys.map(function(k){
+    const c = category(rules[k], 'expense');
+    const catTxt = c
+      ? '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+esc(c.color||'#94a3b8')+';margin-right:5px"></i>'+esc(c.name)
+      : '<span class="muted">分类已失效</span>';
+    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(k)+'</div><div class="cat-subs">→ '+catTxt+'</div></div><div class="cat-actions"><button type="button" class="act-btn danger" data-del-rule="'+esc(k)+'" title="删除" aria-label="删除">'+ACT_ICON_DEL+'</button></div></div>';
+  }).join('') : '<div class="empty">还没有自动分类规则</div>';
+  const sel = $('newRuleCat'); if (!sel) return;
+  const prev = sel.value;
+  const cats = sortCatsByUse(state.categories, recentCategoryCounts());
+  sel.innerHTML = cats.length ? cats.map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'; }).join('') : '<option value="">先添加消费分类</option>';
+  if (prev && state.categories.some(function(c){ return c.id === prev; })) sel.value = prev;
 }
 function renderSettings(){
   const counts = recentCategoryCounts();
@@ -1716,6 +1923,7 @@ function renderSettings(){
   });
   $('settingsBudgets').innerHTML = budgetScopeHtml(bScope, expList);
   renderRecurringSettings();
+  renderRules();
 }
 function editCatSubs(list, id, sync){
   const c = list.filter(function(x){ return x.id===id; })[0]; if (!c) return;
@@ -1726,6 +1934,57 @@ function editCatSubs(list, id, sync){
   c.updatedAt = nowIso();
   sync(c);
   saveState(); renderAll(); toast('已更新二级分类');
+}
+function nextRecurringDue(r){
+  const now = new Date();
+  const curM = monthOf(now), today = todayStr(now);
+  const day = Math.max(1, Number(r.day) || 1);
+  const dimCur = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  const dueCur = curM + '-' + String(Math.min(day, dimCur)).padStart(2,'0');
+  if (r.lastCreatedMonth !== curM && today <= dueCur) return dueCur;
+  const p = shiftMonth(curM, 1).split('-').map(Number);
+  const dimNext = new Date(p[0], p[1], 0).getDate();
+  return p[0] + '-' + String(p[1]).padStart(2,'0') + '-' + String(Math.min(day, dimNext)).padStart(2,'0');
+}
+function renderRecurringSummary(){
+  const el = $('recSummary'); if (!el) return;
+  const list = state.recurrings || [];
+  const enabled = list.filter(function(r){ return r.enabled !== false; });
+  const paused = list.length - enabled.length;
+  const fixed = enabled.filter(function(r){ return r.type !== 'transfer' && r.type !== 'income'; });
+  const total = fixed.reduce(function(s,r){ return s + (Number(r.amount) || 0); }, 0);
+  let txt;
+  if (!enabled.length) txt = '还没有启用中的定期账单';
+  else if (fixed.length) txt = '启用中 '+enabled.length+' 项 · 每月固定支出 ¥' + money(total) + (fixed.length !== enabled.length ? '（不含转账/收入）' : '');
+  else txt = '启用中 '+enabled.length+' 项（仅转账/收入）';
+  if (paused) txt += ' · 已暂停 ' + paused + ' 项';
+  el.textContent = txt;
+}
+function resetRecEditForm(){
+  ui.recEditingId = null;
+  $('addRecurringBtn').textContent = '添加定期账单';
+  $('cancelRecEditBtn').classList.add('hidden');
+  $('recName').value = ''; $('recAmount').value = '';
+}
+function startEditRecurring(id){
+  const r = state.recurrings.filter(function(x){ return x.id === id; })[0];
+  if (!r) return;
+  ui.recEditingId = id;
+  ui.recType = (r.type === 'transfer' || r.type === 'income') ? r.type : 'expense';
+  renderRecurringSettings();
+  $('recName').value = r.name || '';
+  $('recAmount').value = r.amount;
+  $('recDay').value = String(Math.min(31, Math.max(1, Number(r.day) || 1)));
+  if (ui.recType === 'transfer') {
+    $('recFromAcc').value = r.accountId || '';
+    $('recToAcc').value = r.toAccountId || '';
+  } else {
+    $('recAcc').value = r.accountId || '';
+    $('recCat').value = r.categoryId || '';
+  }
+  $('addRecurringBtn').textContent = '保存修改';
+  $('cancelRecEditBtn').classList.remove('hidden');
+  moveSegThumb($('recTypeSeg'), true);
 }
 function renderRecurringSettings(){
   const curM = monthOf(new Date());
@@ -1739,8 +1998,13 @@ function renderRecurringSettings(){
         ? '每月 '+esc(r.day)+' 日 · 收入 '+esc((category(r.categoryId,'income')||{name:'未分类'}).name)+' · '+esc(accountName(r.accountId))
         : '每月 '+esc(r.day)+' 日 · '+esc((category(r.categoryId,'expense')||{name:'未分类'}).name)+' · '+esc(accountName(r.accountId)));
     const badge = isT ? ' <span class="badge b-recur">转账</span>' : (isInc ? ' <span class="badge b-recur">收入</span>' : '');
-    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(r.name)+' · ¥'+money(r.amount)+badge+'</div><div class="cat-subs">'+meta+(r.lastCreatedMonth===curM?' · 本月已生成':'')+'</div></div><div class="cat-actions"><button class="del" data-del-rec="'+esc(r.id)+'">删除</button></div></div>';
+    const status = (r.lastCreatedMonth===curM ? '本月已生成 · ' : '') + (r.enabled === false ? '已暂停' : ('下次生成 ' + nextRecurringDue(r)));
+    return '<div class="settings-row"><div class="cat-meta"><div>'+esc(r.name)+' · ¥'+money(r.amount)+badge+'</div><div class="cat-subs">'+meta+' · '+esc(status)+'</div></div><div class="cat-actions">' +
+      '<button type="button" class="link" data-edit-rec="'+esc(r.id)+'">编辑</button>' +
+      '<button type="button" class="link" data-toggle-rec="'+esc(r.id)+'">'+(r.enabled === false ? '启用' : '暂停')+'</button>' +
+      '<button type="button" class="del" data-del-rec="'+esc(r.id)+'">删除</button></div></div>';
   }).join('') : '<div class="empty">还没有定期账单</div>';
+  renderRecurringSummary();
   const daySel = $('recDay');
   if (!daySel.options.length) {
     let opts = '';
@@ -1904,20 +2168,64 @@ function parseDateTime(s){
   }
   return {date:date, time:time};
 }
+const ACCOUNT_GUESS_RULES = [
+  { kws:['光大'], names:['光大'], legacy:'ceb' },
+  { kws:['交通银行','交行'], names:['交通银行','交行'], legacy:'jt' },
+  { kws:['农业银行','农行'], names:['农业银行','农行'], legacy:'abc' },
+  { kws:['工商银行','工行'], names:['工商银行','工行'], legacy:'icbc' },
+  { kws:['中国银行','中行'], names:['中国银行','中行'], legacy:'boc' },
+  { kws:['建设银行','建行'], names:['建设银行','建行'] },
+  { kws:['招商银行','招行'], names:['招商银行','招行'] },
+  { kws:['余额宝'], names:['余额宝','支付宝'], legacy:'ali_yb' },
+  { kws:['支付宝'], names:['支付宝'], legacy:'ali_bal' },
+  { kws:['零钱通'], names:['零钱通','零钱','微信'], legacy:'wx_qt' },
+  { kws:['零钱'], names:['零钱','微信'], legacy:'wx_change' },
+  { kws:['花呗'], names:['花呗'] },
+  { kws:['数字人民币'], names:['数字人民币','数币'], legacy:'ecny' },
+  { kws:['现金'], names:['现金'], legacy:'cash' }
+];
 function guessAccount(pm){
-  const s = String(pm||'');
-  if (s.includes('光大')) return 'ceb';
-  if (s.includes('交通银行')) return 'jt';
-  if (s.includes('农业银行')) return 'abc';
-  if (s.includes('工商银行')) return 'icbc';
-  if (s.includes('中国银行')) return 'boc';
-  if (s.includes('余额宝')) return 'ali_yb';
-  if (s.includes('零钱通')) return 'wx_qt';
-  if (s.includes('零钱')) return 'wx_change';
-  if (s.includes('数字人民币')) return 'ecny';
-  if (s.includes('现金')) return 'cash';
-  if (s.includes('支付宝余额')) return 'ali_bal';
+  const s = String(pm||'').trim();
+  if (!s) return '';
+  const accs = state.accounts || [];
+  const hasAcc = function(id){ return !!id && accs.some(function(a){ return a.id === id; }); };
+  if (s.length >= 2) {
+    let best = null;
+    accs.forEach(function(a){
+      const n = String(a.name || '').trim();
+      if (n.length < 2) return;
+      if (s.includes(n) || n.includes(s)) {
+        if (!best || n.length > best.n.length) best = { id:a.id, n:n };
+      }
+    });
+    if (best) return best.id;
+  }
+  for (let i = 0; i < ACCOUNT_GUESS_RULES.length; i++) {
+    const rule = ACCOUNT_GUESS_RULES[i];
+    if (!rule.kws.some(function(k){ return s.includes(k); })) continue;
+    if (hasAcc(rule.legacy)) return rule.legacy;
+    for (let j = 0; j < rule.names.length; j++) {
+      const token = rule.names[j];
+      const hit = accs.filter(function(a){ return String(a.name || '').includes(token); })[0];
+      if (hit) return hit.id;
+    }
+    return '';
+  }
   return '';
+}
+function setRule(kw, cat){
+  if (!state.rules || typeof state.rules !== 'object') state.rules = {};
+  if (!state.ruleUpdatedAt || typeof state.ruleUpdatedAt !== 'object') state.ruleUpdatedAt = {};
+  state.rules[kw] = cat;
+  state.ruleUpdatedAt[kw] = nowIso();
+}
+function removeRule(kw){
+  if (!state.rules) return;
+  delete state.rules[kw];
+  if (state.ruleUpdatedAt) delete state.ruleUpdatedAt[kw];
+  if (!state.metaTombstones || typeof state.metaTombstones !== 'object') state.metaTombstones = {};
+  if (!state.metaTombstones.rules || typeof state.metaTombstones.rules !== 'object') state.metaTombstones.rules = {};
+  state.metaTombstones.rules[kw] = nowIso();
 }
 const CATEGORY_GUESS = [
   ['c_car', ['车贷','分期扣款','好商贷']],
@@ -2183,7 +2491,11 @@ $('accSheetList').addEventListener('click', function(e){
   closeAccountSheet();
   renderAccountButtons();
 });
-document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('accSheet').classList.contains('hidden')) closeAccountSheet(); });
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  if (!$('accSheet').classList.contains('hidden')) closeAccountSheet();
+  if (!$('accDetailSheet').classList.contains('hidden')) closeAccountDetail();
+});
 $('cancelEditBtn').addEventListener('click', function(){
   resetEditing();
   $('amountInput').value=''; $('merchantInput').value='';
@@ -2279,7 +2591,13 @@ $('trendSeg').addEventListener('click', function(e){
   animatePanel($('trendNotes'), dir);
 });
 $('trendChart').addEventListener('click', function(e){ const col=e.target.closest('[data-trend-month]'); if(!col) return; ui.statsDate = col.getAttribute('data-trend-month')+'-01'; renderStats(); });
-$('statsHeat').addEventListener('click', function(e){ const c=e.target.closest('[data-heat-date]'); if(!c) return; toast(c.getAttribute('data-heat-date')+' 消费 ¥'+money(Number(c.getAttribute('data-heat-amt'))||0)); });
+$('statsHeat').addEventListener('click', function(e){
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { editEntry(ed.getAttribute('data-edit')); return; }
+  const c = e.target.closest('[data-heat-date]'); if (!c) return;
+  ui.calSelected = c.getAttribute('data-heat-date');
+  renderStats();
+});
 $('fileInput').addEventListener('change', function(e){ handleFiles(e.target.files); });
 $('reconKpis').addEventListener('click', function(){});
 $('pendingList').addEventListener('change', function(e){
@@ -2342,7 +2660,7 @@ $('pendingList').addEventListener('click', function(e){
       type:'expense', amount:p.amount, date:p.date, time:p.time, accountId:acc, categoryId:cat, subCategory:sub || '',
       merchant:p.merchant || p.item || '', note:p.item && p.item!==p.merchant ? p.item : ''
     });
-    if (!isRec) { const mk = (p.merchant||'').trim(); if (mk.length>=2 && mk.length<=24) state.rules[mk] = cat; }
+    if (!isRec) { const mk = (p.merchant||'').trim(); if (mk.length>=2 && mk.length<=24) setRule(mk, cat); }
     state.pending = state.pending.filter(function(x){return x.id!==pid;});
     saveState(); renderAll(); toast(match?'已合并入账':'已确认入账');
   }
@@ -2426,10 +2744,31 @@ function endAccDrag(e){
 }
 window.addEventListener('pointerup', endAccDrag);
 window.addEventListener('pointercancel', endAccDrag);
-$('settingsAccounts').addEventListener('click', function(e){ const ab=e.target.closest('[data-acc-amt]'); if(ab){ const id=ab.getAttribute('data-acc-amt'); const a=state.accounts.filter(function(x){return x.id===id;})[0]; if(!a) return; const modes=Number(a.creditLimit)>0?3:2; ui.accAmtMode = ui.accAmtMode || {}; ui.accAmtMode[id] = ((ui.accAmtMode[id]||0)+1) % modes; renderSettings(); return; } const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length
-    + state.recurrings.filter(function(r){return r.accountId===id||r.toAccountId===id;}).length
-    + state.pending.filter(function(p){return p.accountId===id||p.toAccountId===id;}).length;
-  if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该账户，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); markMetaDeleted('accounts', id); saveState(); renderAll(); });
+$('settingsAccounts').addEventListener('click', function(e){
+  const ab = e.target.closest('[data-acc-amt]');
+  if (ab) { const id=ab.getAttribute('data-acc-amt'); const a=state.accounts.filter(function(x){return x.id===id;})[0]; if(!a) return; const modes=Number(a.creditLimit)>0?3:2; ui.accAmtMode = ui.accAmtMode || {}; ui.accAmtMode[id] = ((ui.accAmtMode[id]||0)+1) % modes; renderSettings(); return; }
+  const lb = e.target.closest('[data-set-limit]');
+  if (lb) { setCreditLimit(lb.getAttribute('data-set-limit')); return; }
+  const bb = e.target.closest('[data-set-bal]');
+  if (bb) { setAccountBalance(bb.getAttribute('data-set-bal')); return; }
+  const rb = e.target.closest('[data-rename-acc]');
+  if (rb) { renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; }
+  const b = e.target.closest('[data-del-acc]');
+  if (b) {
+    const id = b.getAttribute('data-del-acc');
+    const used = state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length
+      + state.recurrings.filter(function(r){return r.accountId===id||r.toAccountId===id;}).length
+      + state.pending.filter(function(p){return p.accountId===id||p.toAccountId===id;}).length;
+    if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该账户，不能删');
+    state.accounts = state.accounts.filter(function(a){return a.id!==id;});
+    markMetaDeleted('accounts', id);
+    saveState(); renderAll();
+    return;
+  }
+  if (e.target.closest('.acc-drag-handle')) return;
+  const card = e.target.closest('.acc-card');
+  if (card) openAccountDetail(card.getAttribute('data-acc-id'));
+});
 $('settingsCategories').addEventListener('click', function(e){
   const rb = e.target.closest('[data-rename-cat]');
   if (rb) { renameIn(state.categories, rb.getAttribute('data-rename-cat'), '分类'); return; }
@@ -2443,6 +2782,25 @@ $('settingsIncomeCats').addEventListener('click', function(e){ const eb=e.target
     + state.recurrings.filter(function(r){return r.categoryId===id;}).length
     + state.pending.filter(function(p){return p.suggestedCategoryId===id;}).length;
   if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该类型，不能删'); state.incomeCategories=state.incomeCategories.filter(function(c){return c.id!==id;}); markMetaDeleted('incomeCategories', id); saveState(); renderAll(); });
+$('settingsRules').addEventListener('click', function(e){
+  const b = e.target.closest('[data-del-rule]'); if (!b) return;
+  const k = b.getAttribute('data-del-rule');
+  if (!(k in (state.rules || {}))) return;
+  if (!confirm('删除自动分类规则「'+k+'」？')) return;
+  removeRule(k);
+  saveState(); renderAll(); toast('已删除规则');
+});
+$('addRuleBtn').addEventListener('click', function(){
+  const kw = $('newRuleKeyword').value.trim();
+  if (!kw) return toast('请输入商户关键词');
+  if (kw.length > 30) return toast('关键词太长（最多 30 字）');
+  if (kw in (state.rules || {})) return toast('该关键词已有规则，请先删除旧规则');
+  const cat = $('newRuleCat').value;
+  if (!cat || !category(cat, 'expense')) return toast('请先选择消费分类');
+  setRule(kw, cat);
+  $('newRuleKeyword').value = '';
+  saveState(); renderAll(); toast('已添加规则');
+});
 document.addEventListener('click', function(e){
   const row = e.target.closest('.budget-row[data-budget-scope]');
   if (!row) return;
@@ -2459,14 +2817,30 @@ document.addEventListener('click', function(e){
   });
 });
 $('settingsRecurring').addEventListener('click', function(e){
+  const eb = e.target.closest('[data-edit-rec]');
+  if (eb) { startEditRecurring(eb.getAttribute('data-edit-rec')); return; }
+  const tb = e.target.closest('[data-toggle-rec]');
+  if (tb) {
+    const id = tb.getAttribute('data-toggle-rec');
+    const r = state.recurrings.filter(function(x){ return x.id===id; })[0]; if (!r) return;
+    r.enabled = r.enabled === false;
+    r.updatedAt = nowIso();
+    saveState();
+    const n = r.enabled ? processRecurrings() : 0;
+    renderAll();
+    toast(r.enabled ? (n ? '已启用 · 生成 '+n+' 条待确认' : '已启用') : '已暂停');
+    return;
+  }
   const b = e.target.closest('[data-del-rec]'); if (!b) return;
   const id = b.getAttribute('data-del-rec');
   const r = state.recurrings.filter(function(x){ return x.id===id; })[0]; if (!r) return;
   if (!confirm('删除定期账单「'+r.name+'」？已生成的待确认不会自动删除。')) return;
   state.recurrings = state.recurrings.filter(function(x){ return x.id!==id; });
   markMetaDeleted('recurrings', id);
+  if (ui.recEditingId === id) resetRecEditForm();
   saveState(); renderAll(); toast('已删除定期账单');
 });
+$('cancelRecEditBtn').addEventListener('click', function(){ resetRecEditForm(); renderRecurringSettings(); });
 $('recTypeSeg').addEventListener('click', function(e){
   const b = e.target.closest('[data-rectype]'); if (!b) return;
   const rawType = b.getAttribute('data-rectype');
@@ -2480,6 +2854,7 @@ $('recTypeSeg').addEventListener('click', function(e){
   animatePanel($('recFormBody'), dir);
 });
 $('addRecurringBtn').addEventListener('click', function(){
+  const editingId = ui.recEditingId;
   const isT = ui.recType === 'transfer';
   const isInc = ui.recType === 'income';
   const name = $('recName').value.trim();
@@ -2498,11 +2873,25 @@ $('addRecurringBtn').addEventListener('click', function(){
     if (!categoryId) return toast(isInc ? '请选择收入类型' : '请选择消费分类');
     if (!accountId) return toast(isInc ? '请选择收款账户' : '请选择付款账户');
   }
-  if (state.recurrings.some(function(r){ return r.name===name; })) return toast('已有同名定期账单');
+  if (state.recurrings.some(function(r){ return r.name===name && r.id !== editingId; })) return toast('已有同名定期账单');
+  if (editingId) {
+    const rec = state.recurrings.filter(function(r){ return r.id === editingId; })[0];
+    if (!rec) { resetRecEditForm(); renderRecurringSettings(); return toast('该定期账单已不存在'); }
+    rec.type = isT ? 'transfer' : (isInc ? 'income' : 'expense');
+    rec.name = name; rec.amount = Math.round(amount*100)/100; rec.day = day; rec.accountId = accountId;
+    if (isT) { rec.toAccountId = toAccountId; rec.categoryId = null; }
+    else { rec.categoryId = categoryId; rec.toAccountId = null; }
+    rec.updatedAt = nowIso();
+    resetRecEditForm();
+    const n = processRecurrings();
+    saveState(); renderAll();
+    toast(n ? '已保存修改 · 生成 '+n+' 条待确认' : '已保存修改');
+    return;
+  }
   const now = new Date(), curM = monthOf(now);
   const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
   const due = curM + '-' + String(Math.min(day, dim)).padStart(2,'0');
-  const rec = { id: uid('r_'), type: isT ? 'transfer' : (isInc ? 'income' : 'expense'), name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', createdAt: new Date().toISOString(), updatedAt: nowIso() };
+  const rec = { id: uid('r_'), type: isT ? 'transfer' : (isInc ? 'income' : 'expense'), name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', enabled: true, createdAt: new Date().toISOString(), updatedAt: nowIso() };
   if (isT) rec.toAccountId = toAccountId; else rec.categoryId = categoryId;
   state.recurrings.push(rec);
   $('recName').value = ''; $('recAmount').value = '';
@@ -2534,6 +2923,8 @@ $('importJsonFile').addEventListener('change', function(e){
           if (x && x.id && !keep[x.id]) next.metaTombstones[k][x.id] = ts;
         });
       });
+      Object.keys(next.rules || {}).forEach(function(k){ next.ruleUpdatedAt[k] = ts; });
+      Object.keys(state.rules || {}).forEach(function(k){ if (!(k in (next.rules || {}))) next.metaTombstones.rules[k] = ts; });
       ['monthly','yearly'].forEach(function(k){ if (next.budgets && next.budgets[k]) next.budgets[k].updatedAt = ts; });
       state = next; saveState(); resetEditing(); renderAll(); toast('已恢复备份');
     } catch(err){ toast('导入失败：'+err.message); }
@@ -2545,8 +2936,9 @@ $('clearDataBtn').addEventListener('click', function(){
   if(!confirm('再次确认：清空后不可恢复！')) return;
   const ts = nowIso();
   const tombstones = (state.entries || []).map(function(e){ return { id: e.id, deletedAt: ts }; });
-  const mt = { accounts:{}, categories:{}, incomeCategories:{}, recurrings:{} };
+  const mt = { accounts:{}, categories:{}, incomeCategories:{}, recurrings:{}, rules:{} };
   META_KINDS.forEach(function(k){ (state[k] || []).forEach(function(x){ if (x && x.id) mt[k][x.id] = ts; }); });
+  Object.keys(state.rules || {}).forEach(function(k){ mt.rules[k] = ts; });
   state = defaultState();
   state.tombstones = tombstones;
   state.metaTombstones = mt;
@@ -2681,7 +3073,7 @@ function unmarkDeleted(id){
 }
 function metaTb(){
   if (!state.metaTombstones || typeof state.metaTombstones !== 'object') state.metaTombstones = {};
-  META_KINDS.forEach(function(k){
+  META_KINDS.concat(['rules']).forEach(function(k){
     if (!state.metaTombstones[k] || typeof state.metaTombstones[k] !== 'object') state.metaTombstones[k] = {};
   });
   return state.metaTombstones;
@@ -2811,6 +3203,7 @@ function buildLocal(){
     incomeCategories: state.incomeCategories || [],
     recurrings: state.recurrings || [],
     rules: state.rules || {},
+    ruleUpdatedAt: state.ruleUpdatedAt || {},
     budgets: state.budgets || {},
     settings: state.settings || {}
   };
@@ -2878,11 +3271,24 @@ function mergeAll(local, remote){
   const lmt = lm.metaTombstones || {}, rmt = rm.metaTombstones || {};
   out.metaTombstones = {};
   META_KINDS.forEach(function(k){ out.metaTombstones[k] = unionTombstones(lmt[k], rmt[k]); });
+  out.metaTombstones.rules = unionTombstones(lmt.rules, rmt.rules);
   out.accounts = metaMerge(lm.accounts, rm.accounts, lmt.accounts, rmt.accounts);
   out.categories = metaMerge(lm.categories, rm.categories, lmt.categories, rmt.categories);
   out.incomeCategories = metaMerge(lm.incomeCategories, rm.incomeCategories, lmt.incomeCategories, rmt.incomeCategories);
   out.recurrings = metaMerge(lm.recurrings, rm.recurrings, lmt.recurrings, rmt.recurrings);
-  out.rules = Object.assign({}, rm.rules || {}, lm.rules || {});
+  const lr = lm.rules || {}, rr = rm.rules || {}, lru = lm.ruleUpdatedAt || {}, rru = rm.ruleUpdatedAt || {};
+  const rules = {}, ruleTs = {};
+  const putRule = function(k, v, ts){
+    if (!(k in rules) || (ts || '') > (ruleTs[k] || '')) { rules[k] = v; ruleTs[k] = ts || ''; }
+  };
+  Object.keys(lr).forEach(function(k){ putRule(k, lr[k], lru[k]); });
+  Object.keys(rr).forEach(function(k){ putRule(k, rr[k], rru[k]); });
+  Object.keys(rules).forEach(function(k){
+    const t = out.metaTombstones.rules[k] || '';
+    if (t && (ruleTs[k] || '') <= t) { delete rules[k]; delete ruleTs[k]; }
+  });
+  out.rules = rules;
+  out.ruleUpdatedAt = ruleTs;
   const lb = lm.budgets || {}, rb = rm.budgets || {};
   const pickBudget = function(l, r){
     if (!l) return r;
@@ -2923,7 +3329,7 @@ function applySnapshot(s){
   state.entries = s.entries || [];
   state.tombstones = s.tombstones || [];
   if (s.metaTombstones) state.metaTombstones = s.metaTombstones;
-  ['accounts','categories','incomeCategories','recurrings','rules','budgets'].forEach(function(k){
+  ['accounts','categories','incomeCategories','recurrings','rules','ruleUpdatedAt','budgets'].forEach(function(k){
     if (s[k] != null) state[k] = s[k];
   });
   if (s.settings) state.settings = Object.assign({}, state.settings, s.settings);
@@ -3010,7 +3416,8 @@ function localAddsNothing(local, remote){
     }
   }
   const lr = local.meta.rules || {}, rr = rm.rules || {};
-  for (const k in lr) { if (!(k in rr) || !snapSame(lr[k], rr[k])) return false; }
+  const lru = local.meta.ruleUpdatedAt || {}, rru = rm.ruleUpdatedAt || {};
+  for (const k in lr) { if (!(k in rr) || !snapSame(lr[k], rr[k]) || (lru[k] || '') !== (rru[k] || '')) return false; }
   const lb = local.meta.budgets || {}, rb = rm.budgets || {};
   if (!snapSame(lb.monthly, rb.monthly) || !snapSame(lb.yearly, rb.yearly)) return false;
   const ls = local.meta.settings || {}, rs = rm.settings || {};
@@ -3023,8 +3430,9 @@ function localAddsNothing(local, remote){
     if (!t || !t.id) continue;
     if (!(t.id in rTomb) || rTomb[t.id] < t.deletedAt) return false;
   }
-  for (let k = 0; k < META_KINDS.length; k++){
-    const kind = META_KINDS[k];
+  const tbKinds = META_KINDS.concat(['rules']);
+  for (let k = 0; k < tbKinds.length; k++){
+    const kind = tbKinds[k];
     const lmt = (local.meta.metaTombstones || {})[kind] || {};
     const rmt = (rm.metaTombstones || {})[kind] || {};
     for (const id in lmt) { if (!(id in rmt) || rmt[id] < lmt[id]) return false; }
@@ -3049,7 +3457,7 @@ async function cloudSync(dir){
         schema:4, conflicts:0, entries: (local.years ? Object.keys(local.years).reduce(function(a,y){ return a.concat(local.years[y]); }, []) : state.entries || []),
         tombstones: local.meta.tombstones, metaTombstones: local.meta.metaTombstones,
         accounts: local.meta.accounts, categories: local.meta.categories, incomeCategories: local.meta.incomeCategories,
-        recurrings: local.meta.recurrings, rules: local.meta.rules, budgets: local.meta.budgets, settings: local.meta.settings
+        recurrings: local.meta.recurrings, rules: local.meta.rules, ruleUpdatedAt: local.meta.ruleUpdatedAt, budgets: local.meta.budgets, settings: local.meta.settings
       };
     } else {
       merged = mergeAll(local, remote);
