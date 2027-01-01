@@ -93,3 +93,7 @@ python -m http.server 8000
 `https://github.com/settings/tokens/new?scopes=gist&description=pocket-ledger%20sync`（权限已勾好），生成后复制粘贴即可。
 
 若一定要做到零粘贴，需要一个几十行的中转服务（如 Cloudflare Worker）转发这两个请求；这会引入一个外部依赖，暂时不做。
+
+## 记一笔：左右滑动切换类型
+
+在「记一笔」页面，除分类横向滚动条和账户选择弹层外，任意位置**向左滑到下一类（消费→收入→转账→存款），向右滑回上一类**，等价于点顶部按钮；纵向滑动不会被误判，切换时表单有滑入动画并伴随轻微震动。

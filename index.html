@@ -643,7 +643,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
 // 发版只改这一行：主屏幕应用会比对线上版本号并自动更新
-const APP_VERSION = '2027.01.02.2';
+const APP_VERSION = '2027.01.02.3';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
 const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
 const ACCOUNT_KIND_LABEL = {};
@@ -2046,15 +2046,46 @@ async function saveFile(filename, content, mime){
 function stamp(){ return todayStr().replace(/-/g,''); }
 
 // ============ 事件绑定 ============
-$('typeSeg').addEventListener('click', function(e){
-  const b = e.target.closest('button[data-type]'); if (!b) return;
-  const prev = ui.type, next = b.getAttribute('data-type');
-  if (prev === next) return;
-  const order = ['expense','income','transfer','deposit'];
+const TYPE_ORDER = ['expense','income','transfer','deposit'];
+function setType(next){
+  if (TYPE_ORDER.indexOf(next) < 0 || ui.type === next) return false;
+  const prev = ui.type;
   ui.type = next; renderTypeFields();
   moveSegThumb($('typeSeg'), true);
-  animatePanel($('typeFormBody'), order.indexOf(next) >= order.indexOf(prev) ? 'right' : 'left');
+  animatePanel($('typeFormBody'), TYPE_ORDER.indexOf(next) >= TYPE_ORDER.indexOf(prev) ? 'right' : 'left');
+  return true;
+}
+$('typeSeg').addEventListener('click', function(e){
+  const b = e.target.closest('button[data-type]'); if (!b) return;
+  setType(b.getAttribute('data-type'));
 });
+// 记一笔：左右滑动切换 消费 / 收入 / 转账 / 存款
+(function(){
+  const sec = $('view-add'); if (!sec) return;
+  const SKIP = '#accSheet,#accSheetMask,.chips,.settings-nav,.date-chip,select';
+  let sx = 0, sy = 0, st = 0, tracking = false;
+  function skipTarget(t){ return !t || !t.closest || !!t.closest(SKIP); }
+  sec.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1 || skipTarget(e.target)) { tracking = false; return; }
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; st = Date.now(); tracking = true;
+  }, { passive: true });
+  sec.addEventListener('touchmove', function(e){
+    if (!tracking) return;
+    const t = e.touches[0], dy = t.clientY - sy, dx = t.clientX - sx;
+    if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx)) tracking = false;
+  }, { passive: true });
+  sec.addEventListener('touchend', function(e){
+    if (!tracking) return;
+    tracking = false;
+    const t = (e.changedTouches || [])[0]; if (!t) return;
+    const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+    if (dt > 900 || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const i = TYPE_ORDER.indexOf(ui.type);
+    const next = dx < 0 ? TYPE_ORDER[Math.min(TYPE_ORDER.length - 1, i + 1)] : TYPE_ORDER[Math.max(0, i - 1)];
+    if (setType(next) && navigator.vibrate) { try { navigator.vibrate(8); } catch(err) {} }
+  }, { passive: true });
+})();
 $('categoryChips').addEventListener('click', function(e){
   const b = e.target.closest('[data-cid]'); if (!b) return;
   ui.categoryId = b.getAttribute('data-cid'); ui.subCategory = defaultSub(ui.categoryId); renderCategoryChips();
