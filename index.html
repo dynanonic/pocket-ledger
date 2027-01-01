@@ -678,7 +678,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
 // 发版只改这一行：主屏幕应用会比对线上版本号并自动更新
-const APP_VERSION = '2027.01.02.4';
+const APP_VERSION = '2027.01.02.5';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
 const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
 const ACCOUNT_KIND_LABEL = {};
@@ -820,7 +820,7 @@ function defaultSub(catId, type){
 }
 ui.subCategory = defaultSub(ui.categoryId);
 ui.incomeSub = defaultSub(ui.incomeCatId, 'income');
-function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); if (typeof cloudOnSave === 'function') cloudOnSave(); }
+function saveState(silent){ localStorage.setItem(LS_KEY, JSON.stringify(state)); if (!silent && typeof cloudOnSave === 'function') cloudOnSave(); }
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function money(n){ const v = Number(n)||0; return v.toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2}); }
@@ -3334,7 +3334,7 @@ function applySnapshot(s){
   });
   if (s.settings) state.settings = Object.assign({}, state.settings, s.settings);
   state = normalizeState(state);
-  saveState();
+  saveState(true); // 同步内部落盘，不触发 cloudOnSave，否则会把自己当成新改动再推送（同步死循环）
   renderAll();
   renderVersionInfo();
   return s.conflicts || 0;
