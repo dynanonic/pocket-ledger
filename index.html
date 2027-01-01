@@ -732,6 +732,15 @@ function normalizeState(s){
     if (!s.metaTombstones[k] || typeof s.metaTombstones[k] !== 'object') s.metaTombstones[k] = {};
   });
   s.entries = Array.isArray(s.entries) ? s.entries : [];
+  s.entries.forEach(function(e){
+    if (!e || typeof e !== 'object') return;
+    if (typeof e.amount !== 'number') e.amount = Number(e.amount) || 0;
+    if (e.time == null) e.time = '';
+    if (e.date == null) e.date = '';
+  });
+  s.pending.forEach(function(p){
+    if (p && typeof p === 'object' && typeof p.amount !== 'number') p.amount = Number(p.amount) || 0;
+  });
   s.budgets = s.budgets && typeof s.budgets === 'object' ? s.budgets : {};
   if (s.budgets.monthly || s.budgets.yearly) {
     s.budgets = { monthly: normalizeBudgetScope(s.budgets.monthly), yearly: normalizeBudgetScope(s.budgets.yearly) };
@@ -928,9 +937,13 @@ function fillAccountSelect(sel, selected){
 }
 function renderAddSelects(){
   renderAccountButtons();
-  fillAccountSelect($('importDefaultAccount'), $('importDefaultAccount').value || '');
-  $('importDefaultAccount').insertAdjacentHTML('afterbegin','<option value="">请选择（可不选）</option>');
+  const sel = $('importDefaultAccount');
+  const prev = sel.dataset.touched ? sel.value : (state.accounts[0] ? state.accounts[0].id : '');
+  fillAccountSelect(sel, prev);
+  sel.insertAdjacentHTML('afterbegin','<option value="">请选择（可不选）</option>');
+  sel.value = state.accounts.some(function(a){ return a.id === prev; }) ? prev : '';
 }
+$('importDefaultAccount').addEventListener('change', function(){ this.dataset.touched = '1'; });
 const ACC_ICO = '<svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="14" rx="3.5"/><path d="M2.5 10h19"/><path d="M16.5 15h2.5"/></svg>';
 function renderAccountButtons(){
   if (!state.accounts.some(function(x){ return x.id===ui.accountId; }) && state.accounts.length) ui.accountId = state.accounts[0].id;
@@ -1175,6 +1188,9 @@ function updatePendingBadge(){
 function resetEditing(){
   ui.editingId = null; $('editingBar').classList.add('hidden'); $('saveBtn').textContent = '保存这一笔';
 }
+function resetAddDateTime(){
+  $('dateInput').value = todayStr(); $('timeInput').value = timeStr(); updateDateDisplays();
+}
 function saveForm(){
   const amount = evalAmountExpr($('amountInput').value);
   if (!isFinite(amount) || amount <= 0) { toast('请输入大于 0 的金额'); $('amountInput').focus(); return; }
@@ -1186,7 +1202,9 @@ function saveForm(){
   if (ui.type === 'expense' && !category(ui.categoryId, 'expense')) { toast(state.categories.length ? '请先选择消费分类' : '请先在「设置」里添加消费分类'); return; }
   if (ui.type === 'income' && !category(ui.incomeCatId, 'income')) { toast(state.incomeCategories.length ? '请先选择收入类型' : '请先在「设置」里添加收入类型'); return; }
   if (ui.type === 'transfer' && !ui.toAccountId) { toast('请选择转入账户'); return; }
+  if (ui.type === 'transfer' && ui.toAccountId === accountId) { toast('转出和转入账户不能相同'); return; }
   let entry;
+  const wasEditing = !!ui.editingId;
   if (ui.editingId) {
     entry = state.entries.filter(function(e){return e.id===ui.editingId;})[0];
     if (!entry) { resetEditing(); return; }
@@ -1208,7 +1226,6 @@ function saveForm(){
   }
   else if (ui.type === 'transfer') {
     entry.toAccountId = ui.toAccountId;
-    if (entry.accountId === entry.toAccountId) { toast('转出和转入账户不能相同'); return; }
     entry.categoryId = null; entry.subCategory = null;
   } else { entry.toAccountId = null; entry.categoryId = null; entry.subCategory = null; }
   state.settings.lastAccount = accountId;
@@ -1218,6 +1235,7 @@ function saveForm(){
   const warns = entry.type==='expense' ? budgetWarnings(entry.date.slice(0,7), entry.categoryId) : [];
   if (entry.type==='expense' || entry.type==='transfer' || entry.type==='deposit') { const ow = creditOverLimit(entry.accountId); if (ow) warns.push(ow); }
   $('amountInput').value=''; $('merchantInput').value='';
+  if (wasEditing) resetAddDateTime();
   updateAmountPreview();
   if (ui.type==='expense') renderCategoryChips();
   renderAll(); toast(warns.length ? '已保存 · '+warns.join('，') : '已保存');
@@ -1873,9 +1891,17 @@ function parseDateTime(s){
   s = String(s||'').trim();
   const m = s.match(/(\d{4})[-\/年.](\d{1,2})[-\/月.](\d{1,2})/);
   if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+  if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+  const dt = new Date(y, mo - 1, da);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== da) return null;
   const date = m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
   const tm = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  const time = tm ? String(tm[1]).padStart(2,'0')+':'+tm[2] : '';
+  let time = '';
+  if (tm) {
+    const hh = Number(tm[1]), mi = Number(tm[2]), ss = tm[3] ? Number(tm[3]) : 0;
+    if (hh <= 23 && mi <= 59 && ss <= 59) time = String(hh).padStart(2,'0')+':'+tm[2];
+  }
   return {date:date, time:time};
 }
 function guessAccount(pm){
@@ -2079,7 +2105,7 @@ function stepSettingsPage(dir){
 }
 (function(){
   const sec = $('view-settings'); if (!sec) return;
-  const SKIP = '.settings-nav,#accSheet,#accSheetMask,.chips,select,.act-btn';
+  const SKIP = '.settings-nav,#accSheet,#accSheetMask,.chips,select,.act-btn,input,textarea';
   let sx = 0, sy = 0, st = 0, tracking = false;
   function skipTarget(t){ return !t || !t.closest || !!t.closest(SKIP); }
   sec.addEventListener('touchstart', function(e){
@@ -2104,7 +2130,7 @@ function stepSettingsPage(dir){
 // 记一笔：左右滑动切换 消费 / 收入 / 转账 / 存款
 (function(){
   const sec = $('view-add'); if (!sec) return;
-  const SKIP = '#accSheet,#accSheetMask,.chips,.settings-nav,.date-chip,select';
+  const SKIP = '#accSheet,#accSheetMask,.chips,.settings-nav,select,input,textarea,.amount-row,.picker-btn';
   let sx = 0, sy = 0, st = 0, tracking = false;
   function skipTarget(t){ return !t || !t.closest || !!t.closest(SKIP); }
   sec.addEventListener('touchstart', function(e){
@@ -2158,7 +2184,12 @@ $('accSheetList').addEventListener('click', function(e){
   renderAccountButtons();
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('accSheet').classList.contains('hidden')) closeAccountSheet(); });
-$('cancelEditBtn').addEventListener('click', function(){ resetEditing(); switchView('add'); });
+$('cancelEditBtn').addEventListener('click', function(){
+  resetEditing();
+  $('amountInput').value=''; $('merchantInput').value='';
+  resetAddDateTime(); updateAmountPreview();
+  switchView('add');
+});
 $('deleteEntryBtn').addEventListener('click', function(){
   if (!ui.editingId) return;
   const idx = state.entries.findIndex(function(e){ return e.id===ui.editingId; });
@@ -2169,6 +2200,7 @@ $('deleteEntryBtn').addEventListener('click', function(){
   markDeleted(entry.id);
   saveState(); resetEditing();
   $('amountInput').value=''; $('merchantInput').value='';
+  resetAddDateTime(); updateAmountPreview();
   renderAll();
   toast('已删除', {label:'撤销', fn:function(){
     const at = Math.min(idx, state.entries.length);
@@ -2394,14 +2426,23 @@ function endAccDrag(e){
 }
 window.addEventListener('pointerup', endAccDrag);
 window.addEventListener('pointercancel', endAccDrag);
-$('settingsAccounts').addEventListener('click', function(e){ const ab=e.target.closest('[data-acc-amt]'); if(ab){ const id=ab.getAttribute('data-acc-amt'); const a=state.accounts.filter(function(x){return x.id===id;})[0]; if(!a) return; const modes=Number(a.creditLimit)>0?3:2; ui.accAmtMode = ui.accAmtMode || {}; ui.accAmtMode[id] = ((ui.accAmtMode[id]||0)+1) % modes; renderSettings(); return; } const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); markMetaDeleted('accounts', id); saveState(); renderAll(); });
+$('settingsAccounts').addEventListener('click', function(e){ const ab=e.target.closest('[data-acc-amt]'); if(ab){ const id=ab.getAttribute('data-acc-amt'); const a=state.accounts.filter(function(x){return x.id===id;})[0]; if(!a) return; const modes=Number(a.creditLimit)>0?3:2; ui.accAmtMode = ui.accAmtMode || {}; ui.accAmtMode[id] = ((ui.accAmtMode[id]||0)+1) % modes; renderSettings(); return; } const lb=e.target.closest('[data-set-limit]'); if(lb){ setCreditLimit(lb.getAttribute('data-set-limit')); return; } const bb=e.target.closest('[data-set-bal]'); if(bb){ setAccountBalance(bb.getAttribute('data-set-bal')); return; } const rb=e.target.closest('[data-rename-acc]'); if(rb){ renameIn(state.accounts, rb.getAttribute('data-rename-acc'), '账户'); return; } const b=e.target.closest('[data-del-acc]'); if(!b) return; const id=b.getAttribute('data-del-acc'); const used=state.entries.filter(function(x){return x.accountId===id||x.toAccountId===id;}).length
+    + state.recurrings.filter(function(r){return r.accountId===id||r.toAccountId===id;}).length
+    + state.pending.filter(function(p){return p.accountId===id||p.toAccountId===id;}).length;
+  if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该账户，不能删'); state.accounts=state.accounts.filter(function(a){return a.id!==id;}); markMetaDeleted('accounts', id); saveState(); renderAll(); });
 $('settingsCategories').addEventListener('click', function(e){
   const rb = e.target.closest('[data-rename-cat]');
   if (rb) { renameIn(state.categories, rb.getAttribute('data-rename-cat'), '分类'); return; }
   const eb = e.target.closest('[data-edit-subs]');
   if (eb) { editCatSubs(state.categories, eb.getAttribute('data-edit-subs'), function(c){ if (ui.categoryId === c.id && c.subs.indexOf(ui.subCategory) < 0) ui.subCategory = ''; }); return; }
-  const b=e.target.closest('[data-del-cat]'); if(!b) return; const id=b.getAttribute('data-del-cat'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.categories=state.categories.filter(function(c){return c.id!==id;}); markMetaDeleted('categories', id); saveState(); renderAll(); });
-$('settingsIncomeCats').addEventListener('click', function(e){ const eb=e.target.closest('[data-edit-subs-inc]'); if(eb){ editCatSubs(state.incomeCategories, eb.getAttribute('data-edit-subs-inc'), function(c){ if (ui.incomeCatId === c.id && c.subs.indexOf(ui.incomeSub) < 0) ui.incomeSub = ''; }); return; } const rb=e.target.closest('[data-rename-inc]'); if(rb){ renameIn(state.incomeCategories, rb.getAttribute('data-rename-inc'), '收入类型'); return; } const b=e.target.closest('[data-del-inc]'); if(!b) return; const id=b.getAttribute('data-del-inc'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length; if(used) return toast('有 '+used+' 笔记录在用，不能删'); state.incomeCategories=state.incomeCategories.filter(function(c){return c.id!==id;}); markMetaDeleted('incomeCategories', id); saveState(); renderAll(); });
+  const b=e.target.closest('[data-del-cat]'); if(!b) return; const id=b.getAttribute('data-del-cat'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length
+    + state.recurrings.filter(function(r){return r.categoryId===id;}).length
+    + state.pending.filter(function(p){return p.suggestedCategoryId===id;}).length;
+  if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该分类，不能删'); state.categories=state.categories.filter(function(c){return c.id!==id;}); markMetaDeleted('categories', id); saveState(); renderAll(); });
+$('settingsIncomeCats').addEventListener('click', function(e){ const eb=e.target.closest('[data-edit-subs-inc]'); if(eb){ editCatSubs(state.incomeCategories, eb.getAttribute('data-edit-subs-inc'), function(c){ if (ui.incomeCatId === c.id && c.subs.indexOf(ui.incomeSub) < 0) ui.incomeSub = ''; }); return; } const rb=e.target.closest('[data-rename-inc]'); if(rb){ renameIn(state.incomeCategories, rb.getAttribute('data-rename-inc'), '收入类型'); return; } const b=e.target.closest('[data-del-inc]'); if(!b) return; const id=b.getAttribute('data-del-inc'); const used=state.entries.filter(function(x){return x.categoryId===id;}).length
+    + state.recurrings.filter(function(r){return r.categoryId===id;}).length
+    + state.pending.filter(function(p){return p.suggestedCategoryId===id;}).length;
+  if(used) return toast('还有 '+used+' 笔记录/定期账单/待确认引用该类型，不能删'); state.incomeCategories=state.incomeCategories.filter(function(c){return c.id!==id;}); markMetaDeleted('incomeCategories', id); saveState(); renderAll(); });
 document.addEventListener('click', function(e){
   const row = e.target.closest('.budget-row[data-budget-scope]');
   if (!row) return;
