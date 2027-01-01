@@ -601,6 +601,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
         <div class="settings-row"><span class="muted tiny" id="versionInfo">版本 —</span><button class="link" id="checkUpdateBtn">检查更新</button></div>
         <div class="settings-row" style="margin-top:8px"><span class="tiny"><b>云同步</b> <span class="muted tiny" id="cloudState">未绑定</span></span><button class="link" id="cloudToggleBtn">设置</button></div>
         <div id="cloudPanel" class="hidden">
+          <button class="link" id="cloudTokenHelp" style="margin:2px 0 8px">一键创建 Token（gist 权限已勾好）</button>
           <div class="grid2">
             <label>GitHub Token<input id="cloudToken" type="password" autocomplete="off" placeholder="只需 gist 权限"></label>
             <label>同步口令<input id="cloudPass" type="password" autocomplete="off" placeholder="加密用，务必牢记"></label>
@@ -642,7 +643,7 @@ label input,label select{margin-top:4px;font-size:14px;color:var(--ink)}
 'use strict';
 const LS_KEY = 'pocket_ledger_v1';
 // 发版只改这一行：主屏幕应用会比对线上版本号并自动更新
-const APP_VERSION = '2027.01.02.1';
+const APP_VERSION = '2027.01.02.2';
 const PALETTE = ['#f97316','#0ea5e9','#22c55e','#eab308','#a855f7','#ec4899','#14b8a6','#ef4444','#6366f1','#84cc16','#f59e0b','#64748b'];
 const ACCOUNT_KINDS = [['cash','现金账户'],['bank','银行储蓄'],['wallet','电子钱包'],['credit','信用账户'],['stored','储值账户'],['other','其他']];
 const ACCOUNT_KIND_LABEL = {};
@@ -2510,11 +2511,13 @@ $('checkUpdateBtn').addEventListener('click', function(){
 });
 renderVersionInfo();
 probeVersion(false);
-// ============ 云同步：GitHub 私有 Gist + 端到端加密（V2 自动同步） ============
+// ============ 云同步 V3：按年分片 + 墓碑永久保留 ============
 const CLOUD_KEY = 'pocket_ledger_cloud_v1';
 const PENDING_KEY = 'pocket_ledger_sync_pending';
-const CLOUD_FILE = 'ledger.enc.txt';
+const META_FILE = 'ledger-meta.enc';
+const LEGACY_FILE = 'ledger.enc.txt';
 const CLOUD_TAG = 'PL1';
+const SHARD_RE = /^ledger-(\d{4})\.enc$/;
 const META_KINDS = ['accounts', 'categories', 'incomeCategories', 'recurrings'];
 let cloudCfg = loadCloudCfg();
 let cloudBusy = false;
@@ -2607,48 +2610,54 @@ async function ghJson(url, opts){
   if (!r.ok) throw new Error('GitHub 返回 ' + r.status);
   return r.json();
 }
-async function cloudCreate(payload){
-  const files = {};
-  files[CLOUD_FILE] = { content: payload };
+async function cloudCreate(files){
+  const payload = {};
+  Object.keys(files).forEach(function(k){ payload[k] = { content: files[k] }; });
   const j = await ghJson('https://api.github.com/gists', {
     method:'POST',
-    body: { description:'口袋账本 加密快照', public:false, files: files }
+    body: { description:'口袋账本 加密快照（按年分片）', public:false, files: payload }
   });
   return j.id;
 }
-async function cloudRead(){
+async function cloudReadFiles(){
   const j = await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId) + '?t=' + Date.now(), { allow404:true });
-  if (!j || !j.files || !j.files[CLOUD_FILE]) return null;
-  const f = j.files[CLOUD_FILE];
-  if (f.truncated && f.raw_url) {
-    const r = await fetch(f.raw_url, { cache:'no-store' });
-    if (!r.ok) throw new Error('读取云端内容失败');
-    return await r.text();
+  if (!j || !j.files) return {};
+  const out = {};
+  const names = Object.keys(j.files);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i], f = j.files[name];
+    if (!f) continue;
+    if (f.truncated && f.raw_url) {
+      const r = await fetch(f.raw_url, { cache:'no-store' });
+      if (r.ok) out[name] = await r.text();
+    } else if (typeof f.content === 'string') {
+      out[name] = f.content;
+    }
   }
-  return f.content || null;
+  return out;
 }
-async function cloudWrite(payload){
-  const files = {};
-  files[CLOUD_FILE] = { content: payload };
-  await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: files } });
+async function cloudWriteFiles(files){
+  const payload = {}, del = {};
+  Object.keys(files).forEach(function(k){ payload[k] = { content: files[k] }; });
+  await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: payload } });
+  void del;
 }
 function stampEntry(e){
   if (e && !e.updatedAt) e.updatedAt = e.createdAt || nowIso();
   return e;
 }
-function pruneTombstones(list){
-  const cut = Date.now() - 120*86400000;
-  return (list || []).filter(function(t){
-    const d = new Date(t.deletedAt).getTime();
-    return !isFinite(d) || d >= cut;
-  });
+function shardYear(date){
+  const y = String(date || '').slice(0, 4);
+  return /^\d{4}$/.test(y) ? y : '0000';
 }
-function snapshot(){
-  return JSON.parse(JSON.stringify({
-    schema: 3,
+function keepTombstones(list){
+  return (list || []).filter(function(t){ return t && t.id; });
+}
+function buildLocal(){
+  const meta = {
+    schema: 4,
     updatedAt: nowIso(),
-    entries: (state.entries || []).map(function(e){ return stampEntry(e); }),
-    tombstones: pruneTombstones(state.tombstones),
+    tombstones: keepTombstones(state.tombstones),
     metaTombstones: metaTb(),
     accounts: state.accounts || [],
     categories: state.categories || [],
@@ -2657,12 +2666,19 @@ function snapshot(){
     rules: state.rules || {},
     budgets: state.budgets || {},
     settings: state.settings || {}
-  }));
+  };
+  const years = {};
+  (state.entries || []).forEach(function(e){
+    stampEntry(e);
+    const y = shardYear(e.date);
+    (years[y] = years[y] || []).push(e);
+  });
+  return { meta: meta, years: years };
 }
 function unionTombstones(a, b){
   const out = {};
   [a || {}, b || {}].forEach(function(src){
-    Object.keys(src).forEach(function(id){
+    Object.keys(src || {}).forEach(function(id){
       if (!out[id] || src[id] > out[id]) out[id] = src[id];
     });
   });
@@ -2683,47 +2699,58 @@ function metaMerge(local, remote, ltb, rtb){
   });
   return Object.keys(map).map(function(k){ return map[k]; });
 }
-function mergeSnapshot(local, remote){
-  const out = { schema:3, updatedAt: nowIso() };
+function mergeEntries(localList, remoteList, tomb){
   const map = {}, before = {};
-  (local.entries || []).forEach(function(e){ if (e && e.id) { stampEntry(e); before[e.id] = e.updatedAt || ''; } });
+  (localList || []).forEach(function(e){ if (e && e.id) { stampEntry(e); before[e.id] = e.updatedAt || ''; } });
+  let conflicts = 0;
   function put(e){
     if (!e || !e.id) return;
     stampEntry(e);
     const cur = map[e.id];
     if (!cur || (e.updatedAt || '') > (cur.updatedAt || '')) map[e.id] = e;
   }
-  (local.entries || []).forEach(put);
-  (remote.entries || []).forEach(put);
-  let conflicts = 0;
-  (remote.entries || []).forEach(function(e){
+  (localList || []).forEach(put);
+  (remoteList || []).forEach(function(e){
     if (e && e.id && before[e.id] && (e.updatedAt || '') > before[e.id]) conflicts++;
+    put(e);
   });
-  const tb = {};
-  pruneTombstones(local.tombstones).forEach(function(t){ if (!tb[t.id] || t.deletedAt > tb[t.id]) tb[t.id] = t.deletedAt; });
-  pruneTombstones(remote.tombstones).forEach(function(t){ if (!tb[t.id] || t.deletedAt > tb[t.id]) tb[t.id] = t.deletedAt; });
-  Object.keys(tb).forEach(function(id){
+  Object.keys(tomb).forEach(function(id){
     const e = map[id];
-    if (e && (e.updatedAt || '') <= tb[id]) delete map[id];
+    if (e && (e.updatedAt || '') <= tomb[id]) delete map[id];
   });
-  out.entries = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){
+  return { entries: Object.keys(map).map(function(k){ return map[k]; }), conflicts: conflicts };
+}
+function mergeAll(local, remote){
+  const out = { schema:4, updatedAt: nowIso(), conflicts: 0 };
+  const lm = local.meta, rm = remote.meta || {};
+  const tbList = unionTombstones(
+    (function(){ const o = {}; keepTombstones(lm.tombstones).forEach(function(t){ if (!o[t.id] || t.deletedAt > o[t.id]) o[t.id] = t.deletedAt; }); return o; })(),
+    (function(){ const o = {}; keepTombstones(rm.tombstones).forEach(function(t){ if (!o[t.id] || t.deletedAt > o[t.id]) o[t.id] = t.deletedAt; }); return o; })()
+  );
+  out.tombstones = Object.keys(tbList).map(function(id){ return { id:id, deletedAt:tbList[id] }; });
+  const lmt = lm.metaTombstones || {}, rmt = rm.metaTombstones || {};
+  out.metaTombstones = {};
+  META_KINDS.forEach(function(k){ out.metaTombstones[k] = unionTombstones(lmt[k], rmt[k]); });
+  out.accounts = metaMerge(lm.accounts, rm.accounts, lmt.accounts, rmt.accounts);
+  out.categories = metaMerge(lm.categories, rm.categories, lmt.categories, rmt.categories);
+  out.incomeCategories = metaMerge(lm.incomeCategories, rm.incomeCategories, lmt.incomeCategories, rmt.incomeCategories);
+  out.recurrings = metaMerge(lm.recurrings, rm.recurrings, lmt.recurrings, rmt.recurrings);
+  out.rules = Object.assign({}, rm.rules || {}, lm.rules || {});
+  const lb = lm.budgets || {}, rb = rm.budgets || {};
+  out.budgets = (JSON.stringify(lb) !== '{}' && JSON.stringify(lb) !== '{"monthly":null,"yearly":null}') ? lb : rb;
+  out.settings = Object.assign({}, rm.settings || {}, lm.settings || {});
+  const years = {};
+  Object.keys(local.years || {}).forEach(function(y){ years[y] = true; });
+  Object.keys(remote.years || {}).forEach(function(y){ years[y] = true; });
+  const all = [];
+  Object.keys(years).forEach(function(y){
+    const r = mergeEntries(local.years[y], remote.years[y], tbList);
+    out.conflicts += r.conflicts;
+    all.push.apply(all, r.entries);
+  });
+  out.entries = all.sort(function(a, b){
     return ((a.date||'') + (a.time||'')).localeCompare((b.date||'') + (b.time||''));
   });
-  out.tombstones = Object.keys(tb).map(function(id){ return { id:id, deletedAt:tb[id] }; });
-  const lmt = local.metaTombstones || {}, rmt = remote.metaTombstones || {};
-  out.metaTombstones = {};
-  META_KINDS.forEach(function(k){
-    out.metaTombstones[k] = unionTombstones(lmt[k], rmt[k]);
-  });
-  out.accounts = metaMerge(local.accounts, remote.accounts, lmt.accounts, rmt.accounts);
-  out.categories = metaMerge(local.categories, remote.categories, lmt.categories, rmt.categories);
-  out.incomeCategories = metaMerge(local.incomeCategories, remote.incomeCategories, lmt.incomeCategories, rmt.incomeCategories);
-  out.recurrings = metaMerge(local.recurrings, remote.recurrings, lmt.recurrings, rmt.recurrings);
-  out.rules = Object.assign({}, remote.rules || {}, local.rules || {});
-  const lb = local.budgets || {}, rb = remote.budgets || {};
-  out.budgets = (JSON.stringify(lb) !== '{}' && JSON.stringify(lb) !== '{"monthly":null,"yearly":null}') ? lb : rb;
-  out.settings = Object.assign({}, remote.settings || {}, local.settings || {});
-  out.__conflicts = conflicts;
   return out;
 }
 function applySnapshot(s){
@@ -2738,7 +2765,55 @@ function applySnapshot(s){
   saveState();
   renderAll();
   renderVersionInfo();
-  return s.__conflicts || 0;
+  return s.conflicts || 0;
+}
+async function cloudPull(){
+  const files = await cloudReadFiles();
+  const out = { meta: null, years: {} };
+  const names = Object.keys(files);
+  let legacy = null;
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    if (name === META_FILE) {
+      out.meta = await openPayload(files[name], cloudCfg.pass);
+      continue;
+    }
+    if (name === LEGACY_FILE) {
+      legacy = await openPayload(files[name], cloudCfg.pass);
+      continue;
+    }
+    const m = name.match(SHARD_RE);
+    if (m) {
+      const obj = await openPayload(files[name], cloudCfg.pass);
+      out.years[m[1]] = Array.isArray(obj) ? obj : (obj.entries || []);
+    }
+  }
+  if (legacy) {
+    if (!out.meta) out.meta = legacy;
+    (legacy.entries || []).forEach(function(e){
+      const y = shardYear(e.date);
+      (out.years[y] = out.years[y] || []).push(e);
+    });
+  }
+  out.hadLegacy = !!legacy;
+  return out;
+}
+async function cloudPushFiles(){
+  const local = buildLocal();
+  const files = {};
+  files[META_FILE] = await sealJson(local.meta, cloudCfg.pass);
+  Object.keys(local.years).forEach(function(y){
+    files['ledger-' + y + '.enc'] = null; // 占位，下面异步填充
+  });
+  const years = Object.keys(local.years);
+  for (let i = 0; i < years.length; i++) {
+    const y = years[i];
+    files['ledger-' + y + '.enc'] = await sealJson({ schema:4, year:y, updatedAt: nowIso(), entries: local.years[y] }, cloudCfg.pass);
+  }
+  if (cloudCfg.legacyPresent) {
+    files[LEGACY_FILE] = null;
+  }
+  return files;
 }
 async function cloudSync(dir){
   dir = dir || 'both';
@@ -2746,24 +2821,35 @@ async function cloudSync(dir){
   if (!syncReady()) { toast('请先填 Token 与口令并绑定云端'); openCloudPanel(true); return; }
   cloudBusy = true;
   try {
-    let remote = null;
-    if (dir !== 'push') {
-      const txt = await cloudRead();
-      if (txt) remote = await openPayload(txt, cloudCfg.pass);
-    }
+    const local = buildLocal();
+    let remote = { meta:null, years:{} };
+    if (dir !== 'push') remote = await cloudPull();
     let merged;
     if (dir === 'pull') {
-      if (!remote) { toast('云端还没有数据'); return; }
-      merged = mergeSnapshot(snapshot(), remote);
-    } else if (dir === 'push' || !remote) {
-      merged = snapshot();
+      if (!remote.meta && !Object.keys(remote.years).length) { toast('云端还没有数据'); return; }
+      merged = mergeAll(local, remote);
+    } else if (dir === 'push' || (!remote.meta && !Object.keys(remote.years).length)) {
+      merged = {
+        schema:4, conflicts:0, entries: (local.years ? Object.keys(local.years).reduce(function(a,y){ return a.concat(local.years[y]); }, []) : state.entries || []),
+        tombstones: local.meta.tombstones, metaTombstones: local.meta.metaTombstones,
+        accounts: local.meta.accounts, categories: local.meta.categories, incomeCategories: local.meta.incomeCategories,
+        recurrings: local.meta.recurrings, rules: local.meta.rules, budgets: local.meta.budgets, settings: local.meta.settings
+      };
     } else {
-      merged = mergeSnapshot(snapshot(), remote);
+      merged = mergeAll(local, remote);
     }
     const conflicts = applySnapshot(merged);
-    const payload = await sealJson(snapshot(), cloudCfg.pass);
-    await cloudWrite(payload);
+    cloudCfg.legacyPresent = !!remote.hadLegacy;
+    const files = await cloudPushFiles();
+    const clean = {};
+    Object.keys(files).forEach(function(k){ if (files[k] !== null) clean[k] = files[k]; });
+    await cloudWriteFiles(clean);
+    if (remote.hadLegacy) {
+      await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: (function(){ const o={}; o[LEGACY_FILE]={content:null}; return o; })() } });
+      cloudCfg.legacyPresent = false;
+    }
     cloudCfg.lastSyncAt = nowIso();
+    cloudCfg.shardCount = Object.keys(clean).length;
     setPending(false);
     saveCloudCfg();
     if (conflicts > 0) toast('已同步 · ' + conflicts + ' 条记录以云端较新版本为准');
@@ -2777,6 +2863,29 @@ async function cloudSync(dir){
     cloudBusy = false;
     renderCloud();
   }
+}
+async function cloudBind(){
+  const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
+  if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
+  if (pass.length < 4) { toast('口令至少 4 位'); return; }
+  toast('正在创建云端…');
+  try {
+    const local = buildLocal();
+    const files = {};
+    files[META_FILE] = await sealJson(local.meta, pass);
+    const years = Object.keys(local.years);
+    for (let i = 0; i < years.length; i++) {
+      files['ledger-' + years[i] + '.enc'] = await sealJson({ schema:4, year:years[i], updatedAt: nowIso(), entries: local.years[years[i]] }, pass);
+    }
+    cloudCfg = { token: token, pass: pass, gistId: '' };
+    const id = await cloudCreate(files);
+    cloudCfg.gistId = id;
+    cloudCfg.lastSyncAt = nowIso();
+    cloudCfg.shardCount = Object.keys(files).length;
+    cloudCfg.auto = cloudCfg.auto !== false;
+    saveCloudCfg();
+    toast('云端已创建并绑定 · ' + Object.keys(files).length + ' 个分片');
+  } catch(e) { toast('创建失败：' + ((e && e.message) || e)); }
 }
 function setPending(v){
   try { if (v) localStorage.setItem(PENDING_KEY, '1'); else localStorage.removeItem(PENDING_KEY); } catch(e){}
@@ -2817,13 +2926,22 @@ function cloudStateText(){
   if (hasPending()) head += ' · 有改动待同步';
   return head;
 }
+function cloudShardText(){
+  if (!cloudCfg.gistId) return '';
+  const years = {};
+  (state.entries || []).forEach(function(e){ const y = shardYear(e.date); years[y] = (years[y] || 0) + 1; });
+  const parts = Object.keys(years).sort().map(function(y){ return y + ' 年 ' + years[y] + ' 条'; });
+  return '分片：meta + ' + (parts.length ? parts.join(' / ') : '无记录') + (cloudCfg.shardCount ? '（云端 ' + cloudCfg.shardCount + ' 个文件）' : '');
+}
 function renderCloud(){
   const el = $('cloudState');
   if (el) el.textContent = cloudStateText();
   const hint = $('cloudHint');
-  if (hint) hint.textContent = cloudCfg.gistId
-    ? ('云端 Gist：' + cloudCfg.gistId + ' · 内容已加密，只有本口令能解开。换手机时填同一个 Gist ID 与口令，点“连接已有”即拉回。')
-    : '第一次用：填 Token（GitHub → Settings → Developer settings → Tokens，勾选 gist 权限）和自定义口令，点“创建云端并绑定”。口令丢失无法解密云端数据。';
+  if (hint) {
+    hint.textContent = cloudCfg.gistId
+      ? ('云端 Gist：' + cloudCfg.gistId + ' · 内容已加密，只有本口令能解开。' + cloudShardText() + ' 换手机时填同一 Token 与口令，点“连接已有”即拉回。')
+      : '第一次用：点下面“一键创建 Token”（gist 权限已勾好），复制后粘到上面，再设一个自定义口令，点“创建云端并绑定”。口令丢失无法解密云端数据。';
+  }
   const autoEl = $('cloudAutoState');
   if (autoEl) autoEl.textContent = cloudCfg.auto === false ? '关' : '开';
   const tok = $('cloudToken');
@@ -2837,20 +2955,12 @@ function openCloudPanel(open){
   if (open) panel.classList.remove('hidden'); else panel.classList.toggle('hidden');
   renderCloud();
 }
+function openTokenPage(){
+  window.open('https://github.com/settings/tokens/new?scopes=gist&description=pocket-ledger%20sync', '_blank');
+}
 
 $('cloudToggleBtn').addEventListener('click', function(){ openCloudPanel(); });
-$('cloudBindBtn').addEventListener('click', async function(){
-  const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
-  if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
-  if (pass.length < 4) { toast('口令至少 4 位'); return; }
-  toast('正在创建云端…');
-  try {
-    const payload = await sealJson(snapshot(), pass);
-    const id = await cloudCreate(payload);
-    cloudCfg = { token:token, pass:pass, gistId:id, lastSyncAt:nowIso() };
-    saveCloudCfg(); toast('云端已创建并绑定');
-  } catch(e) { toast('创建失败：' + ((e && e.message) || e)); }
-});
+$('cloudBindBtn').addEventListener('click', function(){ cloudBind(); });
 $('cloudJoinBtn').addEventListener('click', async function(){
   const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
   if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
@@ -2862,6 +2972,7 @@ $('cloudJoinBtn').addEventListener('click', async function(){
 });
 $('cloudSyncBtn').addEventListener('click', function(){ cloudSync('both'); });
 window.addEventListener('online', function(){ if (syncReady() && hasPending()) cloudSync('push'); });
+$('cloudTokenHelp').addEventListener('click', function(){ openTokenPage(); });
 $('cloudAutoBtn').addEventListener('click', function(){
   cloudCfg.auto = cloudCfg.auto === false;
   saveCloudCfg();
@@ -2875,7 +2986,7 @@ $('cloudUnbindBtn').addEventListener('click', function(){
 renderCloud();
 
 // 调试接口（测试用）
-window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, snapshot:snapshot, mergeSnapshot:mergeSnapshot, cloudSync:cloudSync, cloudAutoPull:cloudAutoPull, hasPending:hasPending, markDeleted:markDeleted, markMetaDeleted:markMetaDeleted, cfg:function(){return cloudCfg;}, setCfg:function(c){ cloudCfg=c; return cloudCfg; }, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
+window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, buildLocal:buildLocal, mergeAll:mergeAll, cloudSync:cloudSync, cloudPull:cloudPull, cloudBind:cloudBind, cloudAutoPull:cloudAutoPull, hasPending:hasPending, sealJson:sealJson, markDeleted:markDeleted, markMetaDeleted:markMetaDeleted, cfg:function(){return cloudCfg;}, setCfg:function(c){ cloudCfg=c; return cloudCfg; }, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
 })();
 </script>
 </body>

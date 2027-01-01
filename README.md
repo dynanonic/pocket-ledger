@@ -75,6 +75,8 @@ python -m http.server 8000
 - 入口：设置 → 数据与备份 → 云同步 → 设置
 - 需要两样东西：GitHub Token（Settings → Developer settings → Tokens，勾 **gist** 权限即可）、自定义**同步口令**
 - 云端只存**密文**：`PL1|salt|iv|ciphertext`（PBKDF2-SHA256 15 万次派生 + AES-GCM），口令不上传，忘了就解不开，只能凭本机数据重传
+- **按年分片（V3）**：`ledger-meta.enc` 存账户/分类/定期账单/预算/墓碑，`ledger-YYYY.enc` 存该年流水；单个文件不会无限增大，旧版单文件 `ledger.enc.txt` 会在首次同步时自动迁移并删除
+- **墓碑永久保留（V3）**：删除记录、账户、分类、定期账单都写墓碑且不再过期，避免长期不用的设备把早已删除的老数据拉回来
 - 操作：创建云端并绑定 / 连接已有（填同一 Gist ID + 口令）/ 立即同步 / 解除绑定
 - 合并规则：按记录 id 合并，同 id 取 `updatedAt` 较新的；删除写墓碑（保留 120 天）并跨设备生效；账户、分类、定期账单同样走墓碑，删除会跨设备删除
 - **V2 自动同步**：记完账 3 秒后自动推送；打开应用 / 切回前台自动拉取（2 分钟节流）；断网时标记「有改动待同步」，联网后自动补推；同一条被两台设备改过，按较新的 `updatedAt` 取，并提示「N 条记录以云端较新版本为准」
@@ -84,3 +86,10 @@ python -m http.server 8000
 ### 发版纪律
 
 每次发版只改 `index.html` 里的 `const APP_VERSION = '...';`，推送到 main 后，主屏幕应用打开或切回前台会自动比对版本并重载。忘记改号也能用「设置 → 数据与备份 → 检查更新」强制刷新。
+
+## 关于免 Token 授权（device flow）
+
+试过：GitHub 的 `POST /login/device/code` 与 `POST /login/oauth/access_token` **都不返回 `Access-Control-Allow-Origin`**，说明它们不是为浏览器跨域调用设计的，纯静态页直接 fetch 会被 CORS 拦死。因此应用里没有做 device flow，改为设置页的「一键创建 Token」按钮：直接打开
+`https://github.com/settings/tokens/new?scopes=gist&description=pocket-ledger%20sync`（权限已勾好），生成后复制粘贴即可。
+
+若一定要做到零粘贴，需要一个几十行的中转服务（如 Cloudflare Worker）转发这两个请求；这会引入一个外部依赖，暂时不做。
