@@ -694,6 +694,7 @@ function normalizeBudgetScope(b){
       if (v > 0) out.byCategory[k] = v;
     });
   }
+  if (typeof b.updatedAt === 'string') out.updatedAt = b.updatedAt;
   return out;
 }
 function normalizeState(s){
@@ -753,6 +754,7 @@ function loadState(){
   } catch(e){ return defaultState(); }
 }
 let state = loadState();
+let cloudCfg = {}; // 真正的配置在下方云同步区加载；提前声明避免启动时 saveState → cloudOnSave 触发 TDZ
 let ui = {
   view: 'add', month: monthOf(new Date()), type: 'expense',
   accountId: state.settings.lastAccount || '',
@@ -1145,7 +1147,7 @@ function processRecurrings(){
     const day = Math.min(Math.max(1, Number(r.day)||1), dim);
     const dueDate = curM + '-' + String(day).padStart(2,'0');
     if (today < dueDate) return;
-    r.lastCreatedMonth = curM; changed = true;
+    r.lastCreatedMonth = curM; r.updatedAt = nowIso(); changed = true;
     const key = 'recurring|' + r.id + '|' + curM;
     if (state.pending.some(function(p){ return p.importKey === key || (p.recurringId === r.id && (p.date||'').slice(0,7) === curM); })) return;
     if (state.entries.some(function(e){ return e.importKey === key; })) return;
@@ -1496,6 +1498,7 @@ function openBudgetPrompt(scope, key){
   if (isTotal) b.total = val;
   else if (val > 0) b.byCategory[key] = val;
   else delete b.byCategory[key];
+  b.updatedAt = nowIso();
   saveState(); renderAll(); toast(val > 0 ? '已更新'+label+'预算' : '已取消'+label+'预算');
 }
 function budgetScopeHtml(scope, list){
@@ -1702,6 +1705,7 @@ function editCatSubs(list, id, sync){
   if (input === null) return;
   const seen = {};
   c.subs = input.split(/[,，、;；\n]+/).map(function(x){ return x.trim(); }).filter(function(x){ if(!x || seen[x]) return false; seen[x]=true; return true; });
+  c.updatedAt = nowIso();
   sync(c);
   saveState(); renderAll(); toast('已更新二级分类');
 }
@@ -1763,6 +1767,7 @@ function setAccountBalance(id){
   const val = Number(raw.replace(/[¥￥,\s]/g,''));
   if (!isFinite(val)) return toast('请输入有效金额');
   a.openingBalance = Math.round((val - accountFlow(id))*100)/100;
+  a.updatedAt = nowIso();
   saveState(); renderAll(); toast('已更新余额');
 }
 function setCreditLimit(id){
@@ -1775,6 +1780,7 @@ function setCreditLimit(id){
   const val = raw ? Number(raw.replace(/[¥￥,\s]/g,'')) : 0;
   if (!isFinite(val) || val < 0) return toast('请输入有效额度');
   a.creditLimit = Math.round(val*100)/100;
+  a.updatedAt = nowIso();
   saveState(); renderAll(); toast(a.creditLimit ? '已设置额度' : '已取消额度');
 }
 function renameIn(list, id, label){
@@ -1786,7 +1792,7 @@ function renameIn(list, id, label){
   if (!name) return toast('名称不能为空');
   if (name === item.name) return;
   if (list.some(function(x){ return x.id!==id && x.name===name; })) return toast('名称已存在');
-  item.name = name; saveState(); renderAll(); toast('已改名');
+  item.name = name; item.updatedAt = nowIso(); saveState(); renderAll(); toast('已改名');
 }
 
 function renderMonths(){
@@ -2322,14 +2328,15 @@ $('statsCats').addEventListener('click', function(e){ const row=e.target.closest
 $('recentList').addEventListener('click', function(e){ const el=e.target.closest('[data-edit]'); if(el) editEntry(el.getAttribute('data-edit')); });
 
 // 设置
-$('addAccountBtn').addEventListener('click', function(){ const n=$('newAccountName').value.trim(); if(!n) return toast('请输入账户名称'); if(state.accounts.some(function(a){return a.name===n;})) return toast('账户已存在'); const k = $('newAccountKind').value; state.accounts.push({id:uid('a_'), name:n, kind: ACCOUNT_KIND_LABEL[k] ? k : 'other', openingBalance:0, creditLimit:0}); $('newAccountName').value=''; saveState(); renderAll(); toast('已添加账户'); });
-$('addCategoryBtn').addEventListener('click', function(){ const n=$('newCategoryName').value.trim(); if(!n) return toast('请输入分类名称'); if(state.categories.some(function(c){return c.name===n;})) return toast('分类已存在'); state.categories.push({id:uid('c_'), name:n, color:PALETTE[state.categories.length % PALETTE.length], subs:[]}); $('newCategoryName').value=''; saveState(); renderAll(); toast('已添加分类，可点“二级分类”设置细分'); });
-$('addIncomeCatBtn').addEventListener('click', function(){ const n=$('newIncomeCatName').value.trim(); if(!n) return toast('请输入名称'); if(state.incomeCategories.some(function(c){return c.name===n;})) return toast('已存在'); state.incomeCategories.push({id:uid('i_'), name:n, color:PALETTE[(state.incomeCategories.length+2) % PALETTE.length], subs:[]}); $('newIncomeCatName').value=''; saveState(); renderAll(); toast('已添加'); });
+$('addAccountBtn').addEventListener('click', function(){ const n=$('newAccountName').value.trim(); if(!n) return toast('请输入账户名称'); if(state.accounts.some(function(a){return a.name===n;})) return toast('账户已存在'); const k = $('newAccountKind').value; state.accounts.push({id:uid('a_'), name:n, kind: ACCOUNT_KIND_LABEL[k] ? k : 'other', openingBalance:0, creditLimit:0, updatedAt: nowIso()}); $('newAccountName').value=''; saveState(); renderAll(); toast('已添加账户'); });
+$('addCategoryBtn').addEventListener('click', function(){ const n=$('newCategoryName').value.trim(); if(!n) return toast('请输入分类名称'); if(state.categories.some(function(c){return c.name===n;})) return toast('分类已存在'); state.categories.push({id:uid('c_'), name:n, color:PALETTE[state.categories.length % PALETTE.length], subs:[], updatedAt: nowIso()}); $('newCategoryName').value=''; saveState(); renderAll(); toast('已添加分类，可点“二级分类”设置细分'); });
+$('addIncomeCatBtn').addEventListener('click', function(){ const n=$('newIncomeCatName').value.trim(); if(!n) return toast('请输入名称'); if(state.incomeCategories.some(function(c){return c.name===n;})) return toast('已存在'); state.incomeCategories.push({id:uid('i_'), name:n, color:PALETTE[(state.incomeCategories.length+2) % PALETTE.length], subs:[], updatedAt: nowIso()}); $('newIncomeCatName').value=''; saveState(); renderAll(); toast('已添加'); });
 let accDrag = null;
 function moveAccountToKind(id, kind){
   const a = state.accounts.filter(function(x){ return x.id===id; })[0];
   if (!a || !ACCOUNT_KIND_LABEL[kind] || accountKind(a) === kind) return;
   a.kind = kind;
+  a.updatedAt = nowIso();
   saveState(); renderAll();
   toast('已移到「'+ACCOUNT_KIND_LABEL[kind]+'」');
 }
@@ -2454,7 +2461,7 @@ $('addRecurringBtn').addEventListener('click', function(){
   const now = new Date(), curM = monthOf(now);
   const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
   const due = curM + '-' + String(Math.min(day, dim)).padStart(2,'0');
-  const rec = { id: uid('r_'), type: isT ? 'transfer' : (isInc ? 'income' : 'expense'), name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', createdAt: new Date().toISOString() };
+  const rec = { id: uid('r_'), type: isT ? 'transfer' : (isInc ? 'income' : 'expense'), name:name, amount: Math.round(amount*100)/100, day:day, accountId:accountId, lastCreatedMonth: todayStr(now) >= due ? curM : '', createdAt: new Date().toISOString(), updatedAt: nowIso() };
   if (isT) rec.toAccountId = toAccountId; else rec.categoryId = categoryId;
   state.recurrings.push(rec);
   $('recName').value = ''; $('recAmount').value = '';
@@ -2472,12 +2479,38 @@ $('importJsonFile').addEventListener('change', function(e){
       const st = obj && obj.state ? obj.state : obj;
       if (!st || !Array.isArray(st.entries)) throw new Error('格式不对');
       if (!confirm('导入将覆盖当前所有记录（当前 '+state.entries.length+' 笔 → 备份 '+st.entries.length+' 笔），确定？')) return;
-      state = normalizeState(st); saveState(); resetEditing(); renderAll(); toast('已恢复备份');
+      const ts = nowIso();
+      const next = normalizeState(st);
+      const keepEntry = {};
+      (next.entries || []).forEach(function(e){ if (e && e.id) { keepEntry[e.id] = 1; e.updatedAt = ts; } });
+      (state.entries || []).forEach(function(e){
+        if (e && e.id && !keepEntry[e.id]) next.tombstones.push({ id: e.id, deletedAt: ts });
+      });
+      META_KINDS.forEach(function(k){
+        const keep = {};
+        (next[k] || []).forEach(function(x){ if (x && x.id) { keep[x.id] = 1; x.updatedAt = ts; } });
+        (state[k] || []).forEach(function(x){
+          if (x && x.id && !keep[x.id]) next.metaTombstones[k][x.id] = ts;
+        });
+      });
+      ['monthly','yearly'].forEach(function(k){ if (next.budgets && next.budgets[k]) next.budgets[k].updatedAt = ts; });
+      state = next; saveState(); resetEditing(); renderAll(); toast('已恢复备份');
     } catch(err){ toast('导入失败：'+err.message); }
   };
   reader.readAsText(f); e.target.value='';
 });
-$('clearDataBtn').addEventListener('click', function(){ if(!confirm('确定清空所有记录、账户和分类设置？建议先导出备份。')) return; if(!confirm('再次确认：清空后不可恢复！')) return; state=defaultState(); saveState(); resetEditing(); renderAll(); toast('已清空'); });
+$('clearDataBtn').addEventListener('click', function(){
+  if(!confirm('确定清空所有记录、账户和分类设置？建议先导出备份。')) return;
+  if(!confirm('再次确认：清空后不可恢复！')) return;
+  const ts = nowIso();
+  const tombstones = (state.entries || []).map(function(e){ return { id: e.id, deletedAt: ts }; });
+  const mt = { accounts:{}, categories:{}, incomeCategories:{}, recurrings:{} };
+  META_KINDS.forEach(function(k){ (state[k] || []).forEach(function(x){ if (x && x.id) mt[k][x.id] = ts; }); });
+  state = defaultState();
+  state.tombstones = tombstones;
+  state.metaTombstones = mt;
+  saveState(); resetEditing(); renderAll(); toast('已清空');
+});
 
 // ============ 启动 ============
 function updateDateDisplays(){
@@ -2498,6 +2531,12 @@ document.addEventListener('visibilitychange', function(){
   probeVersion(false);
   cloudAutoPull();
 });
+window.addEventListener('storage', function(e){
+  if (e.key !== LS_KEY) return;
+  state = loadState();
+  if (ui.editingId && !state.entries.some(function(x){ return x.id === ui.editingId; })) resetEditing();
+  renderAll();
+});
 // ============ 版本与自动更新 ============
 function markExported(){
   if (!state.settings) state.settings = {};
@@ -2514,7 +2553,10 @@ function renderVersionInfo(){
   const d = daysSince(state.settings && state.settings.lastExportAt);
   el.textContent = '版本 '+APP_VERSION+' · '+(d==null ? '还没备份过' : (d<=0 ? '今天已备份' : d+' 天前备份'));
   const sub = $('topSub');
-  if (sub && !sub.dataset.updateHint) sub.textContent = (state.entries.length && (d==null || d>=21)) ? '数据仅存本机 · 建议导出备份' : '数据仅存本机 · 不上传';
+  if (sub && !sub.dataset.updateHint) {
+    if (syncReady()) sub.textContent = '已开启云同步 · 加密存于私有 Gist';
+    else sub.textContent = (state.entries.length && (d==null || d>=21)) ? '数据仅存本机 · 建议导出备份' : '数据仅存本机 · 不上传';
+  }
 }
 let swReg = null, reloading = false;
 function showNewVersionHint(){
@@ -2576,8 +2618,6 @@ $('checkUpdateBtn').addEventListener('click', function(){
     checkUpdate(true).then(function(){ setTimeout(function(){ location.reload(); }, 500); });
   });
 });
-renderVersionInfo();
-probeVersion(false);
 // ============ 云同步 V3：按年分片 + 墓碑永久保留 ============
 const CLOUD_KEY = 'pocket_ledger_cloud_v1';
 const PENDING_KEY = 'pocket_ledger_sync_pending';
@@ -2586,7 +2626,7 @@ const LEGACY_FILE = 'ledger.enc.txt';
 const CLOUD_TAG = 'PL1';
 const SHARD_RE = /^ledger-(\d{4})\.enc$/;
 const META_KINDS = ['accounts', 'categories', 'incomeCategories', 'recurrings'];
-let cloudCfg = loadCloudCfg();
+cloudCfg = loadCloudCfg();
 let cloudBusy = false;
 
 function nowIso(){ return new Date().toISOString(); }
@@ -2704,13 +2744,12 @@ async function cloudReadFiles(){
   return out;
 }
 async function cloudWriteFiles(files){
-  const payload = {}, del = {};
+  const payload = {};
   Object.keys(files).forEach(function(k){ payload[k] = { content: files[k] }; });
   await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: payload } });
-  void del;
 }
 function stampEntry(e){
-  if (e && !e.updatedAt) e.updatedAt = e.createdAt || nowIso();
+  if (e && !e.updatedAt) e.updatedAt = e.createdAt || ((e.date || '1970-01-01') + 'T' + (e.time || '00:00') + ':00.000Z');
   return e;
 }
 function shardYear(date){
@@ -2804,7 +2843,12 @@ function mergeAll(local, remote){
   out.recurrings = metaMerge(lm.recurrings, rm.recurrings, lmt.recurrings, rmt.recurrings);
   out.rules = Object.assign({}, rm.rules || {}, lm.rules || {});
   const lb = lm.budgets || {}, rb = rm.budgets || {};
-  out.budgets = (JSON.stringify(lb) !== '{}' && JSON.stringify(lb) !== '{"monthly":null,"yearly":null}') ? lb : rb;
+  const pickBudget = function(l, r){
+    if (!l) return r;
+    if (!r) return l;
+    return ((r.updatedAt || '') > (l.updatedAt || '')) ? r : l;
+  };
+  out.budgets = { monthly: pickBudget(lb.monthly, rb.monthly), yearly: pickBudget(lb.yearly, rb.yearly) };
   out.settings = Object.assign({}, rm.settings || {}, lm.settings || {});
   const years = {};
   Object.keys(local.years || {}).forEach(function(y){ years[y] = true; });
@@ -2815,7 +2859,21 @@ function mergeAll(local, remote){
     out.conflicts += r.conflicts;
     all.push.apply(all, r.entries);
   });
-  out.entries = all.sort(function(a, b){
+  const byId = {};
+  all.forEach(function(e){
+    if (!e || !e.id) return;
+    const cur = byId[e.id];
+    if (!cur || (e.updatedAt || '') > (cur.updatedAt || '')) byId[e.id] = e;
+  });
+  const byKey = {}, list = [];
+  Object.keys(byId).forEach(function(k){
+    const e = byId[k], key = e.importKey;
+    if (!key) { list.push(e); return; }
+    const cur = byKey[key];
+    if (!cur) { byKey[key] = e; list.push(e); return; }
+    if ((e.updatedAt || '') > (cur.updatedAt || '')) { list[list.indexOf(cur)] = e; byKey[key] = e; }
+  });
+  out.entries = list.sort(function(a, b){
     return ((a.date||'') + (a.time||'')).localeCompare((b.date||'') + (b.time||''));
   });
   return out;
@@ -2882,6 +2940,56 @@ async function cloudPushFiles(){
   }
   return files;
 }
+function snapSame(a, b){
+  if (a === undefined || b === undefined) return a === b;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+function localAddsNothing(local, remote){
+  const rm = remote.meta || {};
+  const rEnt = {};
+  Object.keys(remote.years || {}).forEach(function(y){
+    (remote.years[y] || []).forEach(function(e){
+      if (e && e.id) (rEnt[e.id] = rEnt[e.id] || []).push(e);
+    });
+  });
+  const lEnt = [];
+  Object.keys(local.years || {}).forEach(function(y){ lEnt.push.apply(lEnt, local.years[y] || []); });
+  for (let i = 0; i < lEnt.length; i++){
+    const e = lEnt[i], list = e && e.id ? rEnt[e.id] : null;
+    if (!list || !list.some(function(r){ return snapSame(e, r); })) return false;
+  }
+  for (let k = 0; k < META_KINDS.length; k++){
+    const kind = META_KINDS[k];
+    const rMap = {};
+    (rm[kind] || []).forEach(function(x){ if (x && x.id) rMap[x.id] = x; });
+    const lList = local.meta[kind] || [];
+    for (let j = 0; j < lList.length; j++){
+      const l = lList[j], r = l && l.id ? rMap[l.id] : null;
+      if (!r || !snapSame(l, r)) return false;
+    }
+  }
+  const lr = local.meta.rules || {}, rr = rm.rules || {};
+  for (const k in lr) { if (!(k in rr) || !snapSame(lr[k], rr[k])) return false; }
+  const lb = local.meta.budgets || {}, rb = rm.budgets || {};
+  if (!snapSame(lb.monthly, rb.monthly) || !snapSame(lb.yearly, rb.yearly)) return false;
+  const ls = local.meta.settings || {}, rs = rm.settings || {};
+  for (const k in ls) { if (!(k in rs) || !snapSame(ls[k], rs[k])) return false; }
+  const rTomb = {};
+  (rm.tombstones || []).forEach(function(t){ if (t && t.id) rTomb[t.id] = t.deletedAt; });
+  const lTomb = local.meta.tombstones || [];
+  for (let i = 0; i < lTomb.length; i++){
+    const t = lTomb[i];
+    if (!t || !t.id) continue;
+    if (!(t.id in rTomb) || rTomb[t.id] < t.deletedAt) return false;
+  }
+  for (let k = 0; k < META_KINDS.length; k++){
+    const kind = META_KINDS[k];
+    const lmt = (local.meta.metaTombstones || {})[kind] || {};
+    const rmt = (rm.metaTombstones || {})[kind] || {};
+    for (const id in lmt) { if (!(id in rmt) || rmt[id] < lmt[id]) return false; }
+  }
+  return true;
+}
 async function cloudSync(dir){
   dir = dir || 'both';
   if (cloudBusy) return;
@@ -2889,13 +2997,13 @@ async function cloudSync(dir){
   cloudBusy = true;
   try {
     const local = buildLocal();
-    let remote = { meta:null, years:{} };
-    if (dir !== 'push') remote = await cloudPull();
+    const remote = await cloudPull();
+    const remoteEmpty = !remote.meta && !Object.keys(remote.years).length;
     let merged;
     if (dir === 'pull') {
-      if (!remote.meta && !Object.keys(remote.years).length) { toast('云端还没有数据'); return; }
+      if (remoteEmpty) { toast('云端还没有数据'); return; }
       merged = mergeAll(local, remote);
-    } else if (dir === 'push' || (!remote.meta && !Object.keys(remote.years).length)) {
+    } else if (remoteEmpty) {
       merged = {
         schema:4, conflicts:0, entries: (local.years ? Object.keys(local.years).reduce(function(a,y){ return a.concat(local.years[y]); }, []) : state.entries || []),
         tombstones: local.meta.tombstones, metaTombstones: local.meta.metaTombstones,
@@ -2906,17 +3014,21 @@ async function cloudSync(dir){
       merged = mergeAll(local, remote);
     }
     const conflicts = applySnapshot(merged);
-    cloudCfg.legacyPresent = !!remote.hadLegacy;
-    const files = await cloudPushFiles();
-    const clean = {};
-    Object.keys(files).forEach(function(k){ if (files[k] !== null) clean[k] = files[k]; });
-    await cloudWriteFiles(clean);
-    if (remote.hadLegacy) {
-      await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: (function(){ const o={}; o[LEGACY_FILE]={content:null}; return o; })() } });
-      cloudCfg.legacyPresent = false;
+    const needPush = remoteEmpty || !!remote.hadLegacy || !localAddsNothing(local, remote);
+    if (needPush) {
+      cloudCfg.legacyPresent = !!remote.hadLegacy;
+      const files = await cloudPushFiles();
+      const clean = {};
+      Object.keys(files).forEach(function(k){ if (files[k] !== null) clean[k] = files[k]; });
+      await cloudWriteFiles(clean);
+      if (remote.hadLegacy) {
+        await ghJson('https://api.github.com/gists/' + encodeURIComponent(cloudCfg.gistId), { method:'PATCH', body:{ files: (function(){ const o={}; o[LEGACY_FILE]={content:null}; return o; })() } });
+        cloudCfg.legacyPresent = false;
+      }
+      cloudCfg.shardCount = Object.keys(clean).length;
     }
     cloudCfg.lastSyncAt = nowIso();
-    cloudCfg.shardCount = Object.keys(clean).length;
+    cloudCfg.lastPullAt = cloudCfg.lastSyncAt;
     setPending(false);
     saveCloudCfg();
     if (conflicts > 0) toast('已同步 · ' + conflicts + ' 条记录以云端较新版本为准');
@@ -2929,12 +3041,20 @@ async function cloudSync(dir){
   } finally {
     cloudBusy = false;
     renderCloud();
+    if (window.__syncQueued) {
+      window.__syncQueued = false;
+      if (syncReady()) {
+        setPending(true);
+        if (cloudCfg.auto !== false) schedulePush();
+      }
+    }
   }
 }
 async function cloudBind(){
   const token = $('cloudToken').value.trim(), pass = $('cloudPass').value.trim();
   if (!token || !pass) { toast('请先填 Token 和同步口令'); return; }
   if (pass.length < 4) { toast('口令至少 4 位'); return; }
+  if (cloudCfg.gistId && !confirm('当前已绑定云同步，继续会新建另一个 Gist（旧云端数据不会迁移）。继续？')) return;
   toast('正在创建云端…');
   try {
     const local = buildLocal();
@@ -2964,19 +3084,18 @@ function hasPending(){
 function schedulePush(){
   clearTimeout(window.__syncTimer);
   if (!syncReady() || cloudCfg.auto === false) return;
-  window.__syncTimer = setTimeout(function(){ cloudSync('push'); }, 3000);
+  window.__syncTimer = setTimeout(function(){ if (hasPending()) cloudSync('push'); }, 3000);
 }
 function cloudOnSave(){
-  if (!syncReady() || cloudBusy) return;
+  if (!syncReady()) return;
   setPending(true);
+  if (cloudBusy) { window.__syncQueued = true; return; }
   schedulePush();
 }
 function cloudAutoPull(){
   if (!syncReady() || cloudBusy) return;
   const last = cloudCfg.lastPullAt ? new Date(cloudCfg.lastPullAt).getTime() : 0;
   if (isFinite(last) && Date.now() - last < 120000) return;
-  cloudCfg.lastPullAt = nowIso();
-  saveCloudCfg();
   cloudSync('both');
 }
 function cloudStateText(){
@@ -3015,6 +3134,7 @@ function renderCloud(){
   if (tok && cloudCfg.token && !tok.value) tok.value = cloudCfg.token;
   const ps = $('cloudPass');
   if (ps && cloudCfg.pass && !ps.value) ps.value = cloudCfg.pass;
+  renderVersionInfo();
 }
 function openCloudPanel(open){
   const panel = $('cloudPanel');
@@ -3038,7 +3158,7 @@ $('cloudJoinBtn').addEventListener('click', async function(){
   await cloudSync('pull');
 });
 $('cloudSyncBtn').addEventListener('click', function(){ cloudSync('both'); });
-window.addEventListener('online', function(){ if (syncReady() && hasPending()) cloudSync('push'); });
+window.addEventListener('online', function(){ if (syncReady() && hasPending() && cloudCfg.auto !== false) cloudSync('push'); });
 $('cloudTokenHelp').addEventListener('click', function(){ openTokenPage(); });
 $('cloudAutoBtn').addEventListener('click', function(){
   cloudCfg.auto = cloudCfg.auto === false;
@@ -3051,6 +3171,11 @@ $('cloudUnbindBtn').addEventListener('click', function(){
   cloudCfg = {}; saveCloudCfg(); toast('已解除绑定');
 });
 renderCloud();
+probeVersion(false);
+if (syncReady() && cloudCfg.auto !== false) {
+  if (hasPending()) cloudSync('push');
+  else cloudAutoPull();
+}
 
 // 调试接口（测试用）
 window.__ledger = { probeVersion:probeVersion, checkUpdate:checkUpdate, buildLocal:buildLocal, mergeAll:mergeAll, cloudSync:cloudSync, cloudPull:cloudPull, cloudBind:cloudBind, cloudAutoPull:cloudAutoPull, hasPending:hasPending, sealJson:sealJson, markDeleted:markDeleted, markMetaDeleted:markMetaDeleted, cfg:function(){return cloudCfg;}, setCfg:function(c){ cloudCfg=c; return cloudCfg; }, getState:function(){return state;}, save:saveState, ingestRows:ingestRows, parseCSV:parseCSV, setMonth:setMonth, switchView:switchView, state:function(){return state;}, reload:function(){ state=loadState(); renderAll(); }, evalAmountExpr:evalAmountExpr, processRecurrings:processRecurrings, budgetWarnings:budgetWarnings };
